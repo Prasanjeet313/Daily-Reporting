@@ -923,8 +923,8 @@ window.ROSTER_CONFIG = {
       subLabel: "phone",
       sections: ["TUBED COAL MINES", "KHUSMAHI SIDING", "BIRATOLI SIDING", "NAWADA CHOWK"],
       people: [
-        { id: "HG-01", name: "Suryadev Singh",          desig: "Home Guard",                      section: "TUBED COAL MINES", phone: "" },
-        { id: "HG-02", name: "Vijay Oraon",             desig: "Home Guard",                      section: "TUBED COAL MINES", phone: "6299801798" },
+        { id: "HG-01", name: "Suryadev Singh",          desig: "Home Guard",                      section: "TUBED COAL MINES", phone: "9234492173" },
+        { id: "HG-02", name: "Anil Oraon",             desig: "Home Guard",                      section: "TUBED COAL MINES", phone: "9661064820" },
         { id: "HG-03", name: "Shyamdev Singh",          desig: "Home Guard",                      section: "TUBED COAL MINES", phone: "7870012654" },
         { id: "HG-04", name: "Chandan Tigga",           desig: "Home Guard",                      section: "TUBED COAL MINES", phone: " 8148700360" },
         { id: "HG-05", name: "Raju Singh",              desig: "Home Guard",                      section: "TUBED COAL MINES", phone: "8709801299" },
@@ -939,12 +939,12 @@ window.ROSTER_CONFIG = {
         { id: "HG-14", name: "Yugesh Kumar Ganjhu",     desig: "Home Guard",                      section: "BIRATOLI SIDING", phone: "7488734340" },
         { id: "HG-15", name: "Rajesh Kumar",            desig: "Home Guard",                      section: "NAWADA CHOWK", phone: "8603982030" },
         { id: "HG-16", name: "Awadesh Singh",           desig: "Home Guard",                      section: "NAWADA CHOWK", phone: "8084793507" },
-        { id: "HG-17", name: "Nandani Kumari",          desig: "Home Guard",                      section: "TUBED COAL MINES", phone: "" },
+        { id: "HG-17", name: "Nandani Kumari",          desig: "Home Guard",                      section: "TUBED COAL MINES", phone: "9122292562" },
         { id: "HG-18", name: "Sarita Kumari",           desig: "Home Guard",                      section: "TUBED COAL MINES", phone: "8580280953" },
         { id: "HG-19", name: "Phudo Devi",              desig: "Home Guard",                      section: "TUBED COAL MINES", phone: "8294015710" },
         { id: "HG-20", name: "Asrita Devi",             desig: "Home Guard",                      section: "TUBED COAL MINES", phone: "9334538138" },
         { id: "HG-21", name: "Kiran Pana",              desig: "Home Guard",                      section: "TUBED COAL MINES", phone: "8252981610" },
-        { id: "HG-22", name: "Binita Kumari",           desig: "Home Guard",                      section: "TUBED COAL MINES", phone: "7091079106" }
+        { id: "HG-22", name: "Durgawati Kumari",           desig: "Home Guard",                      section: "TUBED COAL MINES", phone: "9508006971" }
       ],
       rosterBlocks: [
         { id: "home-guard-roster",
