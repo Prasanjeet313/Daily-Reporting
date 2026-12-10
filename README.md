@@ -45,6 +45,29 @@ postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.co
 > host only resolves over IPv6 and Render cannot reach it — you get
 > `Network is unreachable`. The direct host is fine from a local machine with IPv6.
 
+#### Looking at the data in DBeaver
+
+**New Database Connection → PostgreSQL**, then from Supabase **Project Settings →
+Database**:
+
+| Field | Value |
+|---|---|
+| Host | `db.<project-ref>.supabase.co` (or the pooler host) |
+| Port | `5432` |
+| Database | `postgres` |
+| Username | `postgres` — or `postgres.<project-ref>` for the pooler |
+| Password | the database password (same one as in `DATABASE_URL`) |
+| SSL | tick **Use SSL**, SSL mode `require` |
+
+The direct host needs working IPv6 on the machine you are sitting at; if the
+connection times out, switch to the pooler host, which answers on IPv4 too. The
+tables worth opening are `reports` (one row per date/shift, `data` holds the
+snapshot), `report_revisions` (who changed what), and the flat
+`attendance_entries` / `production_entries` / `ops_rows` / `manpower_entries`.
+
+This login is the database owner, so it can drop tables. Prefer read-only queries,
+and remember the API re-applies `schema.sql` on every boot.
+
 ### 2. API (Render)
 
 **New → Blueprint**, point it at this repo; `backend/render.yaml` describes the
@@ -85,11 +108,21 @@ console. `localhost` is detected automatically.)
 
 ### 4. Razorpay
 
-1. **Settings → API Keys** — create keys, put them in Render.
-2. **Settings → Webhooks → Add webhook**
-   - URL: `https://<your-render-url>/api/webhook/razorpay`
+1. **Account & Settings → Website and app settings → Business website detail** —
+   enter the Vercel URL and submit it for review. Whitelisting is per **domain**,
+   not per page: one entry covers `/`, `/login`, `/admin` and every report page.
+   Razorpay's own note is that API keys "are applicable to all websites and apps
+   that you have whitelisted for your Merchant ID", and an un-whitelisted domain
+   causes payment failures in live mode. One main website plus five extra are
+   allowed, so a custom domain later is an additional entry, not a replacement.
+2. **Settings → API Keys** — create keys, put them in Render.
+3. **Settings → Webhooks → Add webhook**
+   - URL: `https://<your-render-url>/api/webhook/razorpay` — the **API** host, not
+     the Vercel one. Vercel only serves static files; it has no `/api`.
    - Active event: **`payment.captured`**
-   - Copy the secret into `RAZORPAY_WEBHOOK_SECRET`.
+   - The secret must match `RAZORPAY_WEBHOOK_SECRET` on Render exactly; the
+     signature check fails closed, so a blank or different secret rejects every
+     webhook.
 
 The webhook is a backup. Normal flow is browser checkout → `POST /api/payments/verify`,
 and whichever arrives first wins: the payment row flips `created → paid` once, so a

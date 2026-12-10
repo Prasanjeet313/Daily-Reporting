@@ -20,6 +20,7 @@ from .routers import admin as admin_router
 from .routers import auth as auth_router
 from .routers import billing as billing_router
 from .routers import records as records_router
+from .routers import superadmin as superadmin_router
 
 logging.basicConfig(
     level=os.getenv("LOG_LEVEL", "INFO"),
@@ -89,6 +90,7 @@ app.include_router(auth_router.router)
 app.include_router(admin_router.router)
 app.include_router(billing_router.router)
 app.include_router(records_router.router)
+app.include_router(superadmin_router.router)
 
 
 # ── Razorpay: mounted only when keys are configured ──────────────────────────

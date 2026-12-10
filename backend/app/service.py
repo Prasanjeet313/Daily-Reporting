@@ -223,3 +223,112 @@ def subscription_history(org_id: str, limit: int = 20) -> list[dict]:
                 d[k] = d[k].isoformat()
         out.append(d)
     return out
+
+
+# ─────────────────────── product owner (superadmin) ──────────────────────────
+# Setting a trial or plan date by hand decides whether a customer can work at
+# all, so these two functions are the only way to do it and every change is
+# written to access_changes.
+
+ACCESS_FIELDS = ("trial_ends_at", "plan_ends_at", "plan_code")
+
+
+def all_organisations() -> list[dict]:
+    """Every organisation with its access state and enough to judge it by."""
+    rows = db.query(
+        """SELECT o.*,
+                  (SELECT count(*) FROM users u WHERE u.org_id = o.id)        AS users,
+                  (SELECT count(*) FROM users u
+                    WHERE u.org_id = o.id AND u.is_active)                    AS users_active,
+                  (SELECT count(*) FROM reports r WHERE r.org_id = o.id)      AS reports,
+                  (SELECT max(r.updated_at) FROM reports r
+                    WHERE r.org_id = o.id)                                    AS last_report_at,
+                  (SELECT count(*) FROM subscriptions s WHERE s.org_id = o.id) AS payments
+             FROM organisations o
+            ORDER BY o.created_at"""
+    )
+    out = []
+    for row in rows:
+        org = dict(row)
+        org["access"] = access_state(org)
+        for key in ("trial_ends_at", "plan_ends_at", "created_at", "last_report_at"):
+            if org.get(key) is not None:
+                org[key] = org[key].isoformat()
+        out.append(org)
+    return out
+
+
+def set_access(
+    org_id: str,
+    changes: dict,
+    actor: dict,
+    note: str = "",
+) -> dict:
+    """
+    Set an organisation's trial / plan dates by hand.
+
+    `changes` holds any of ACCESS_FIELDS. A key that is absent is left alone; a
+    key set to None clears that field. Returns the updated organisation.
+    """
+    org = get_org(org_id)
+    if not org:
+        raise HTTPException(404, "Organisation not found.")
+
+    unknown = set(changes) - set(ACCESS_FIELDS)
+    if unknown:
+        raise HTTPException(400, f"Cannot set {', '.join(sorted(unknown))}.")
+
+    applied: list[tuple[str, Optional[str], Optional[str]]] = []
+    for field in ACCESS_FIELDS:          # fixed order, so the audit reads the same way
+        if field not in changes:
+            continue
+        before, after = org.get(field), changes[field]
+        if isinstance(after, dt.datetime) and after.tzinfo is None:
+            after = after.replace(tzinfo=dt.timezone.utc)
+        if before == after:
+            continue                     # nothing to record
+        applied.append((
+            field,
+            before.isoformat() if isinstance(before, dt.datetime) else before,
+            after.isoformat() if isinstance(after, dt.datetime) else after,
+        ))
+
+    if not applied:
+        return org
+
+    with db.transaction() as cur:
+        for field, _old, _new in applied:
+            cur.execute(
+                f"UPDATE organisations SET {field} = %s WHERE id = %s",  # noqa: S608
+                (changes[field], org_id),                               # field is from ACCESS_FIELDS
+            )
+        for field, old, new in applied:
+            cur.execute(
+                """INSERT INTO access_changes
+                     (org_id, changed_by, changed_by_username, field,
+                      old_value, new_value, note)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+                (org_id, actor.get("id"), actor.get("username") or "",
+                 field, old, new, (note or "").strip()[:500]),
+            )
+
+    log.info("access change on org %s by %s: %s",
+             org_id, actor.get("username"),
+             ", ".join(f"{f}: {o} -> {n}" for f, o, n in applied))
+    return get_org(org_id)
+
+
+def access_history(org_id: str, limit: int = 50) -> list[dict]:
+    rows = db.query(
+        """SELECT field, old_value, new_value, note,
+                  changed_by_username, created_at
+             FROM access_changes WHERE org_id = %s
+            ORDER BY created_at DESC LIMIT %s""",
+        (org_id, limit),
+    )
+    out = []
+    for row in rows:
+        item = dict(row)
+        item["created_at"] = item["created_at"].isoformat()
+        out.append(item)
+    return out

@@ -34,6 +34,13 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE INDEX IF NOT EXISTS idx_users_org ON users(org_id);
 CREATE INDEX IF NOT EXISTS idx_users_username ON users(lower(username));
 
+-- 'superadmin' is the product owner: it outranks an organisation's own admin and
+-- may set any organisation's trial and plan dates. Dropping and re-adding keeps
+-- this file re-runnable, since a CHECK cannot be altered in place.
+ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+ALTER TABLE users
+    ADD CONSTRAINT users_role_check CHECK (role IN ('admin', 'user', 'superadmin'));
+
 -- ── subscriptions: one row per successful payment (a ledger, not a state) ────
 CREATE TABLE IF NOT EXISTS subscriptions (
     id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -224,3 +231,22 @@ CREATE TABLE IF NOT EXISTS manpower_entries (
 CREATE INDEX IF NOT EXISTS idx_mp_report ON manpower_entries(report_id);
 CREATE INDEX IF NOT EXISTS idx_mp_date ON manpower_entries(org_id, report_date);
 CREATE INDEX IF NOT EXISTS idx_mp_crew ON manpower_entries(org_id, crew, report_date);
+
+-- ── access_changes: every hand-made change to an organisation's access ───────
+-- Trial and plan dates decide whether a customer can work, so a change to one
+-- is never silent: who did it, what it was before, and why. Append-only.
+CREATE TABLE IF NOT EXISTS access_changes (
+    id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id              UUID        NOT NULL REFERENCES organisations(id) ON DELETE CASCADE,
+    changed_by          UUID        REFERENCES users(id) ON DELETE SET NULL,
+    -- copied so the trail survives the account being deleted
+    changed_by_username TEXT        NOT NULL DEFAULT '',
+    field               TEXT        NOT NULL,
+    old_value           TEXT,
+    new_value           TEXT,
+    note                TEXT        NOT NULL DEFAULT '',
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_access_changes_org
+    ON access_changes(org_id, created_at DESC);

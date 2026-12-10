@@ -65,8 +65,20 @@ def current_org(p: dict = Depends(principal)) -> dict:
 
 
 def require_admin(p: dict = Depends(principal)) -> dict:
-    if p["user"].get("role") != "admin":
+    """An organisation's own admin, or the product owner, who outranks them."""
+    if p["user"].get("role") not in ("admin", "superadmin"):
         raise HTTPException(403, "Administrator access required.")
+    return p["user"]
+
+
+def require_superadmin(p: dict = Depends(principal)) -> dict:
+    """
+    The product owner. Deliberately independent of the subscription check: the
+    owner has to be able to fix a lapsed organisation, including their own, which
+    is exactly when they are locked out of everything else.
+    """
+    if p["user"].get("role") != "superadmin":
+        raise HTTPException(403, "Super administrator access required.")
     return p["user"]
 
 
