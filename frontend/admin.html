@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>Administrator — Tubed Reporting</title>
+<style>
+  :root{ --navy:#14243d; --navy-mid:#1d3a63; --line:#d7dee7; --ink:#1a2733; --muted:#5d6b7a;
+         --green:#1b7f55; --red:#b42318; --amber:#92400e; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:#eef2f7; color:var(--ink); min-height:100vh;
+        font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif; }
+
+  /* ── sign-in card ── */
+  #gate{ min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .card{ width:100%; max-width:430px; background:#fff; border-radius:10px;
+         box-shadow:0 14px 40px rgba(16,32,56,.16); overflow:hidden; }
+  .card .head{ background:var(--navy); color:#fff; padding:22px 26px 18px; }
+  .card .head h1{ margin:0; font-size:19px; }
+  .card .head p{ margin:5px 0 0; font-size:12.5px; color:#a9c0da; }
+  .tabs{ display:flex; border-bottom:1px solid var(--line); }
+  .tabs button{ flex:1; padding:12px; background:#f6f8fb; border:none; font:600 13px inherit;
+                color:var(--muted); cursor:pointer; }
+  .tabs button.on{ background:#fff; color:var(--navy); box-shadow:inset 0 -2px 0 var(--navy); }
+  form{ padding:20px 26px 26px; }
+  label{ display:block; font-size:12px; font-weight:600; color:#51616f; margin:12px 0 5px; }
+  input,select{ width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:6px;
+                font-size:14.5px; font-family:inherit; background:#fbfcfe; }
+  input:focus,select:focus{ outline:none; border-color:var(--navy-mid); background:#fff; }
+  .btn{ padding:11px 16px; background:var(--navy); color:#fff; border:none; border-radius:6px;
+        font:700 14px inherit; cursor:pointer; }
+  .btn:hover:not(:disabled){ background:var(--navy-mid); }
+  .btn:disabled{ opacity:.6; cursor:progress; }
+  .btn-wide{ width:100%; margin-top:18px; }
+  .btn-sm{ padding:6px 11px; font-size:12.5px; border-radius:5px; }
+  .btn-ghost{ background:#eef2f7; color:var(--navy); }
+  .btn-danger{ background:#fdeceb; color:var(--red); }
+  .msg{ margin-top:13px; padding:10px 12px; border-radius:6px; font-size:13px; display:none; }
+  .msg.err{ display:block; background:#fdeceb; color:#9b1c16; border:1px solid #f5c6c3; }
+  .msg.ok{ display:block; background:#e9f6ef; color:#166534; border:1px solid #bbe5cd; }
+
+  /* ── console ── */
+  #console{ display:none; }
+  .topbar{ background:var(--navy); color:#fff; padding:13px 22px; display:flex;
+           align-items:center; gap:14px; flex-wrap:wrap; }
+  .topbar h1{ margin:0; font-size:16px; letter-spacing:.3px; }
+  .topbar .org{ font-size:12.5px; color:#a9c0da; }
+  .topbar .right{ margin-left:auto; display:flex; gap:9px; align-items:center; }
+  .wrap{ max-width:1060px; margin:0 auto; padding:20px 18px 50px; }
+  .panel{ background:#fff; border:1px solid var(--line); border-radius:9px; margin-bottom:18px;
+          overflow:hidden; }
+  .panel > h2{ margin:0; padding:13px 18px; font-size:14px; letter-spacing:.3px;
+               background:#f6f8fb; border-bottom:1px solid var(--line); color:var(--navy); }
+  .panel .body{ padding:16px 18px; }
+  .grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; }
+  .stat{ background:#f8fafc; border:1px solid #e6ecf3; border-radius:7px; padding:12px 14px; }
+  .stat .k{ font-size:11px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); }
+  .stat .v{ font-size:19px; font-weight:700; color:var(--navy); margin-top:3px; }
+  .pill{ display:inline-block; padding:3px 9px; border-radius:11px; font-size:11.5px; font-weight:700; }
+  .pill.ok{ background:#e9f6ef; color:var(--green); }
+  .pill.warn{ background:#fef3c7; color:var(--amber); }
+  .pill.bad{ background:#fdeceb; color:var(--red); }
+  table{ width:100%; border-collapse:collapse; font-size:13.5px; }
+  th,td{ border-bottom:1px solid #eef2f6; padding:9px 10px; text-align:left; vertical-align:middle; }
+  th{ font-size:11.5px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted);
+      background:#fbfcfe; }
+  .feat{ display:inline-block; background:#eef2f7; color:#33455a; border-radius:4px;
+         padding:2px 7px; font-size:11px; margin:1px 3px 1px 0; }
+  .row-actions{ display:flex; gap:6px; flex-wrap:wrap; }
+  .plans{ display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
+  .plan{ border:1px solid var(--line); border-radius:9px; padding:15px; text-align:center;
+         background:#fff; }
+  .plan.best{ border-color:var(--navy); box-shadow:0 4px 14px rgba(20,36,61,.12); }
+  .plan .nm{ font-weight:700; color:var(--navy); font-size:14.5px; }
+  .plan .inr{ font-size:25px; font-weight:800; color:var(--navy); margin:7px 0 1px; }
+  .plan .usd{ font-size:12px; color:var(--muted); }
+  .plan .save{ display:inline-block; margin-top:7px; background:#e9f6ef; color:var(--green);
+               border-radius:10px; padding:2px 9px; font-size:11px; font-weight:700; }
+  .plan button{ width:100%; margin-top:12px; }
+  .inline-form{ display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:11px;
+                align-items:end; }
+  .inline-form label{ margin-top:0; }
+  .checks{ display:flex; flex-wrap:wrap; gap:10px; padding:4px 0; }
+  .checks label{ display:flex; align-items:center; gap:6px; margin:0; font-weight:500;
+                 font-size:13px; color:var(--ink); }
+  .checks input{ width:auto; }
+  .hint{ font-size:12px; color:var(--muted); margin:8px 0 0; line-height:1.55; }
+  @media (max-width:640px){ .wrap{ padding:14px 12px 40px; } th:nth-child(4),td:nth-child(4){ display:none; } }
+</style>
+</head>
+<body>
+
+<!-- ───────── sign in / create organisation ───────── -->
+<div id="gate">
+  <div class="card">
+    <div class="head">
+      <h1>Administrator console</h1>
+      <p>Organisation account — billing and employee access</p>
+    </div>
+    <div class="tabs">
+      <button type="button" id="tabSignin" class="on">Sign in</button>
+      <button type="button" id="tabCreate">Create organisation</button>
+    </div>
+
+    <form id="signinForm">
+      <label for="sOrg">Organisation code</label>
+      <input id="sOrg" autocapitalize="none" required placeholder="tubed-coal-mines">
+      <label for="sUser">Admin username</label>
+      <input id="sUser" autocapitalize="none" autocomplete="username" required>
+      <label for="sPass">Password</label>
+      <input id="sPass" type="password" autocomplete="current-password" required>
+      <button class="btn btn-wide" type="submit" id="sBtn">Sign in</button>
+      <div class="msg" id="sMsg"></div>
+    </form>
+
+    <form id="createForm" style="display:none">
+      <label for="cName">Organisation name</label>
+      <input id="cName" required placeholder="Tubed Coal Mines">
+      <label for="cCode">Organisation code <span style="font-weight:400;color:#8793a1">(employees type this to sign in)</span></label>
+      <input id="cCode" required autocapitalize="none" placeholder="tubed-coal-mines">
+      <label for="cUser">Your admin username</label>
+      <input id="cUser" required autocapitalize="none" autocomplete="username">
+      <label for="cPass">Password <span style="font-weight:400;color:#8793a1">(8+ characters)</span></label>
+      <input id="cPass" type="password" required autocomplete="new-password">
+      <button class="btn btn-wide" type="submit" id="cBtn">Create organisation</button>
+      <div class="msg" id="cMsg"></div>
+    </form>
+  </div>
+</div>
+
+<!-- ───────── the console ───────── -->
+<div id="console">
+  <div class="topbar">
+    <h1>Administrator console</h1>
+    <span class="org" id="orgLine"></span>
+    <span class="right">
+      <a href="index.html" style="color:#93c5fd;font-size:13px;text-decoration:none">Reports</a>
+      <button class="btn btn-sm btn-ghost" id="signOut">Sign out</button>
+    </span>
+  </div>
+
+  <div class="wrap">
+    <div class="panel">
+      <h2>Subscription</h2>
+      <div class="body">
+        <div class="grid" id="subStats"></div>
+        <p class="hint" id="subHint"></p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Plans</h2>
+      <div class="body">
+        <div class="plans" id="plans"></div>
+        <p class="hint" id="payHint">Payment is taken in INR through Razorpay. Paying before the
+          current period ends adds the new days on top — nothing is lost.</p>
+        <div class="msg" id="payMsg"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Add an employee</h2>
+      <div class="body">
+        <form id="addForm">
+          <div class="inline-form">
+            <div><label for="aUser">Username</label><input id="aUser" required autocapitalize="none"></div>
+            <div><label for="aPass">Password</label><input id="aPass" required></div>
+            <div><label for="aName">Full name</label><input id="aName" placeholder="optional"></div>
+            <div><button class="btn" type="submit" id="aBtn">Add employee</button></div>
+          </div>
+          <label style="margin-top:14px">Reports this employee may open</label>
+          <div class="checks" id="featureChecks"></div>
+          <div class="msg" id="aMsg"></div>
+        </form>
+        <p class="hint">The employee signs in at the main site with the organisation code,
+          this username and this password.</p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Employees</h2>
+      <div class="body" style="padding:0">
+        <table>
+          <thead><tr><th>User</th><th>Role</th><th>Reports</th><th>Last sign-in</th><th></th></tr></thead>
+          <tbody id="userRows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Saved reports</h2>
+      <div class="body">
+        <div class="stats" id="recStats"></div>
+        <p class="hint" id="recHint">Every shift's attendance, manpower and shift report is
+          stored when it is saved or exported, with the name of whoever entered it.</p>
+        <table style="margin-top:10px">
+          <thead><tr><th>Report</th><th>Date</th><th>Shift / crew</th><th>Saved by</th><th>When</th></tr></thead>
+          <tbody id="recRows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Duty roster in the database</h2>
+      <div class="body">
+        <p class="hint" id="rosterHint">The roster lives in
+          <code>frontend/roster-config.js</code>. Copying it here lets attendance and
+          manpower rows point at a person, which is what per-person reporting needs.
+          Run this again after a roster change — matching people are updated, not duplicated.</p>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
+          <button class="btn" id="syncBtn">Sync roster to database</button>
+          <span id="rosterCount" class="hint" style="margin:0"></span>
+        </div>
+        <p class="msg" id="rosterMsg"></p>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Payment history</h2>
+      <div class="body" style="padding:0">
+        <table>
+          <thead><tr><th>Plan</th><th>Period</th><th>Amount</th><th>Order</th><th>Paid</th></tr></thead>
+          <tbody id="payRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="app/session.js" data-guard="off"></script>
+<script type="module">
+import { createPaymentApi, payWithRazorpay } from "./app/razorpay.js";
+
+const $ = (id) => document.getElementById(id);
+const esc = App.esc;
+let FEATURES = [];
+
+/* ───────── sign in ───────── */
+function showTab(which) {
+  $("tabSignin").classList.toggle("on", which === "signin");
+  $("tabCreate").classList.toggle("on", which === "create");
+  $("signinForm").style.display = which === "signin" ? "" : "none";
+  $("createForm").style.display = which === "create" ? "" : "none";
+}
+$("tabSignin").onclick = () => showTab("signin");
+$("tabCreate").onclick = () => showTab("create");
+
+function say(el, text, kind) { el.textContent = text; el.className = "msg " + (kind || "err"); }
+
+$("signinForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const btn = $("sBtn"); btn.disabled = true; btn.textContent = "Signing in…";
+  App.login($("sOrg").value.trim(), $("sUser").value.trim(), $("sPass").value)
+    .then((s) => {
+      if (s.user.role !== "admin") {
+        App.Session.clear();
+        throw new Error("That account is not an administrator. Use the main site to sign in.");
+      }
+      boot();
+    })
+    .catch((err) => { say($("sMsg"), err.message); btn.disabled = false; btn.textContent = "Sign in"; });
+});
+
+$("createForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const btn = $("cBtn"); btn.disabled = true; btn.textContent = "Creating…";
+  App.registerOrganisation({
+    organisation: $("cName").value.trim(),
+    org_code: $("cCode").value.trim().toLowerCase(),
+    username: $("cUser").value.trim(),
+    password: $("cPass").value,
+  }).then(boot)
+    .catch((err) => { say($("cMsg"), err.message); btn.disabled = false; btn.textContent = "Create organisation"; });
+});
+
+$("signOut").onclick = () => App.logout("admin.html");
+
+/* ───────── console ───────── */
+function boot() {
+  const s = App.Session.get();
+  if (!s || !s.token || s.user.role !== "admin") { $("gate").style.display = "flex"; return; }
+  $("gate").style.display = "none";
+  $("console").style.display = "block";
+  $("orgLine").textContent = s.organisation.name + " · code: " + s.organisation.code;
+  refresh();
+  loadPlans();
+}
+
+function refresh() {
+  App.api("/api/admin/overview").then((d) => {
+    FEATURES = d.available_features || [];
+    renderAccess(d.access, d.counts);
+    renderFeatureChecks();
+    renderPayments(d.subscriptions || []);
+    renderUsers(d.employees || []);
+    loadRecords();
+    loadRosterCount();
+  }).catch((err) => {
+    if (err.status === 401) { App.Session.clear(); location.reload(); }
+    else say($("payMsg"), err.message);
+  });
+}
+
+function renderAccess(access, counts) {
+  const when = access.expires_at ? new Date(access.expires_at).toLocaleDateString() : "—";
+  const pill = access.active
+    ? (access.reason === "trial"
+        ? '<span class="pill warn">Free trial</span>'
+        : '<span class="pill ok">Active</span>')
+    : '<span class="pill bad">Expired</span>';
+  $("subStats").innerHTML =
+    stat("Status", pill) +
+    stat("Plan", esc(access.plan_code || (access.reason === "trial" ? "Trial" : "None"))) +
+    stat(access.active ? "Renews / ends" : "Ended", esc(when)) +
+    stat("Days left", access.days_left) +
+    stat("Employees", counts.employees) +
+    stat("Active accounts", counts.active);
+  $("subHint").textContent = access.active
+    ? "Employees can sign in and use the reports you have granted them."
+    : "Employees cannot open any report until the subscription is renewed.";
+}
+
+const stat = (k, v) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`;
+
+/* ── saved reports ─────────────────────────────────────────────────────────── */
+
+const KIND_LABEL = {
+  attendance: "Shift Attendance",
+  manpower: "Manpower Intimation",
+  shift_operations: "Shift Operations",
+  shift_production: "Shift Production"
+};
+
+function loadRecords() {
+  App.api("/api/reports?limit=25").then((d) => {
+    const rows = d.reports || [];
+    const counts = {};
+    rows.forEach((r) => { counts[r.kind] = (counts[r.kind] || 0) + 1; });
+    $("recStats").innerHTML =
+      stat("Records shown", rows.length) +
+      Object.keys(KIND_LABEL).map((k) => stat(KIND_LABEL[k], counts[k] || 0)).join("") +
+      stat("Entered late", rows.filter((r) => r.is_late).length);
+
+    if (!rows.length) {
+      $("recRows").innerHTML =
+        '<tr><td colspan="5" class="hint" style="padding:14px">' +
+        'Nothing stored yet. A record appears here as soon as someone saves or ' +
+        'exports a report.</td></tr>';
+      return;
+    }
+    $("recRows").innerHTML = rows.map((r) => `
+      <tr>
+        <td>${esc(KIND_LABEL[r.kind] || r.kind)}</td>
+        <td>${esc(r.report_date)}${r.is_late ? ' <span class="pill warn">late</span>' : ""}</td>
+        <td>${esc(r.shift || r.crew || "—")}</td>
+        <td>${esc(r.saved_by_name || r.saved_by || "—")}</td>
+        <td>${esc(new Date(r.updated_at).toLocaleString())} <span class="hint">v${r.version}</span></td>
+      </tr>`).join("");
+  }).catch((err) => {
+    $("recRows").innerHTML = '<tr><td colspan="5" class="hint" style="padding:14px">' +
+      esc(err.message) + '</td></tr>';
+  });
+}
+
+/* ── the roster ────────────────────────────────────────────────────────────── */
+
+function loadRosterCount() {
+  App.api("/api/persons").then((d) => {
+    const n = (d.persons || []).length;
+    $("rosterCount").textContent = n
+      ? n + " people in the database"
+      : "no people copied across yet";
+  }).catch(() => { $("rosterCount").textContent = ""; });
+}
+
+/* roster-config.js and roster-engine.js are only needed for this one action, so
+   they are fetched when it is asked for rather than on every console load. */
+function loadRosterScripts() {
+  if (window.RosterEngine) return Promise.resolve();
+  const add = (src) => new Promise((resolve, reject) => {
+    const el = document.createElement("script");
+    el.src = src;
+    el.onload = resolve;
+    el.onerror = () => reject(new Error("Could not load " + src));
+    document.head.appendChild(el);
+  });
+  return add("roster-config.js").then(() => add("roster-engine.js"));
+}
+
+function rosterPeople() {
+  const out = [];
+  const seen = {};
+  RosterEngine.crews().forEach((crew) => {
+    crew.employees().forEach((e) => {
+      const code = String(e.empId || e.id || "").trim();
+      if (!code || seen[code]) return;          // a person belongs to one crew
+      seen[code] = true;
+      out.push({
+        emp_code: code,
+        name: e.name || "",
+        designation: e.desig || "",
+        section: e.section || e.loc || "",
+        crew: crew.id
+      });
+    });
+  });
+  return out;
+}
+
+$("syncBtn").onclick = () => {
+  const btn = $("syncBtn");
+  btn.disabled = true;
+  btn.textContent = "Reading the roster…";
+  say($("rosterMsg"), "");
+  loadRosterScripts()
+    .then(() => {
+      const people = rosterPeople();
+      if (!people.length) throw new Error("The roster file held no people.");
+      btn.textContent = "Saving " + people.length + " people…";
+      return App.api("/api/persons/sync", { method: "POST", body: { people } });
+    })
+    .then((res) => {
+      say($("rosterMsg"), "Roster synced — " + res.received + " read, " +
+                          res.added + " new, " + res.total + " in the database.", "ok");
+      loadRosterCount();
+    })
+    .catch((err) => say($("rosterMsg"), err.message))
+    .finally(() => { btn.disabled = false; btn.textContent = "Sync roster to database"; });
+};
+
+function loadPlans() {
+  App.api("/api/plans", { auth: false }).then((d) => {
+    $("plans").innerHTML = d.plans.map((p) => `
+      <div class="plan ${p.savings_pct >= 20 ? "best" : ""}">
+        <div class="nm">${esc(p.name)}</div>
+        <div class="inr">₹${p.inr.toLocaleString("en-IN")}</div>
+        <div class="usd">$${p.usd} · ₹${p.per_month_inr.toLocaleString("en-IN")}/month · ${p.days} days</div>
+        ${p.savings_pct ? `<div class="save">Save ${p.savings_pct}%</div>` : ""}
+        <button class="btn btn-sm" data-plan="${esc(p.code)}">Pay ₹${p.inr.toLocaleString("en-IN")}</button>
+      </div>`).join("");
+    $("plans").querySelectorAll("button[data-plan]").forEach((b) => {
+      b.onclick = () => startPayment(b.dataset.plan, b);
+    });
+  }).catch((err) => say($("payMsg"), err.message));
+}
+
+const paymentApi = createPaymentApi({
+  baseUrl: App.apiBase(),
+  getToken: () => App.Session.token(),
+});
+
+function startPayment(planCode, btn) {
+  const s = App.Session.get();
+  const label = btn.textContent;
+  btn.disabled = true; btn.textContent = "Opening…";
+  $("payMsg").className = "msg";
+
+  payWithRazorpay({
+    createOrder: () => paymentApi.createOrder(planCode, { org: s.organisation.code }),
+    verifyPayment: paymentApi.verifyPayment,
+    name: s.organisation.name,
+    description: "Tubed Reporting — " + planCode + " subscription",
+    prefill: { name: s.user.full_name || s.user.username, email: s.user.email || "" },
+    theme: { color: "#14243d" },
+  }).then(() => {
+    say($("payMsg"), "Payment received — your subscription has been extended.", "ok");
+    refresh();
+  }).catch((err) => {
+    if (err.code === "CANCELLED") say($("payMsg"), "Payment cancelled.");
+    else if (err.code === "VERIFY_FAILED")
+      say($("payMsg"), "Payment went through but confirmation is still pending. " +
+                       "Refresh in a minute — do not pay again.");
+    else say($("payMsg"), err.message || "Payment failed.");
+  }).finally(() => { btn.disabled = false; btn.textContent = label; });
+}
+
+/* ───────── employees ───────── */
+function renderFeatureChecks() {
+  $("featureChecks").innerHTML = FEATURES.map((f) => `
+    <label><input type="checkbox" value="${esc(f.key)}" checked> ${esc(f.label)}</label>`).join("");
+}
+
+$("addForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const btn = $("aBtn"); btn.disabled = true; btn.textContent = "Adding…";
+  const picked = [...$("featureChecks").querySelectorAll("input:checked")].map((i) => i.value);
+  App.api("/api/admin/employees", {
+    method: "POST",
+    body: {
+      username: $("aUser").value.trim(),
+      password: $("aPass").value,
+      full_name: $("aName").value.trim(),
+      features: picked,
+    },
+  }).then(() => {
+    say($("aMsg"), "Employee added. Give them the organisation code, username and password.", "ok");
+    $("aUser").value = ""; $("aPass").value = ""; $("aName").value = "";
+    refresh();
+  }).catch((err) => say($("aMsg"), err.message))
+    .finally(() => { btn.disabled = false; btn.textContent = "Add employee"; });
+});
+
+function renderUsers(users) {
+  $("userRows").innerHTML = users.map((u) => {
+    const feats = (u.features || []).map((f) => {
+      const hit = FEATURES.find((x) => x.key === f);
+      return `<span class="feat">${esc(hit ? hit.label : f)}</span>`;
+    }).join("") || '<span style="color:#8793a1">none</span>';
+    const last = u.last_login_at ? new Date(u.last_login_at).toLocaleString() : "never";
+    const admin = u.role === "admin";
+    return `<tr>
+      <td><b>${esc(u.username)}</b>${u.full_name ? "<br><span style='color:#5d6b7a;font-size:12px'>" + esc(u.full_name) + "</span>" : ""}
+          ${u.is_active ? "" : '<br><span class="pill bad">disabled</span>'}</td>
+      <td>${admin ? '<span class="pill ok">admin</span>' : "employee"}</td>
+      <td>${admin ? '<span style="color:#5d6b7a">all + billing</span>' : feats}</td>
+      <td style="color:#5d6b7a;font-size:12px">${esc(last)}</td>
+      <td><div class="row-actions">
+        ${admin ? "" : `<button class="btn btn-sm btn-ghost" data-edit="${u.id}">Access</button>`}
+        <button class="btn btn-sm btn-ghost" data-pass="${u.id}">Password</button>
+        ${admin ? "" : `<button class="btn btn-sm ${u.is_active ? "btn-ghost" : "btn-ghost"}" data-toggle="${u.id}" data-active="${u.is_active}">${u.is_active ? "Disable" : "Enable"}</button>
+                        <button class="btn btn-sm btn-danger" data-del="${u.id}" data-name="${esc(u.username)}">Remove</button>`}
+      </div></td></tr>`;
+  }).join("");
+
+  $("userRows").querySelectorAll("[data-edit]").forEach((b) => {
+    b.onclick = () => {
+      const u = users.find((x) => x.id === b.dataset.edit);
+      const keys = FEATURES.map((f) => f.key);
+      const answer = prompt(
+        "Reports " + u.username + " may open — comma separated.\nAvailable: " + keys.join(", "),
+        (u.features || []).join(","));
+      if (answer === null) return;
+      const picked = answer.split(",").map((s) => s.trim()).filter((s) => keys.includes(s));
+      App.api("/api/admin/employees/" + u.id, { method: "PATCH", body: { features: picked } })
+        .then(refresh).catch((err) => alert(err.message));
+    };
+  });
+  $("userRows").querySelectorAll("[data-pass]").forEach((b) => {
+    b.onclick = () => {
+      const pw = prompt("New password (at least 8 characters):");
+      if (!pw) return;
+      App.api("/api/admin/employees/" + b.dataset.pass + "/password",
+              { method: "POST", body: { password: pw } })
+        .then(() => alert("Password updated.")).catch((err) => alert(err.message));
+    };
+  });
+  $("userRows").querySelectorAll("[data-toggle]").forEach((b) => {
+    b.onclick = () => App.api("/api/admin/employees/" + b.dataset.toggle,
+                              { method: "PATCH", body: { is_active: b.dataset.active !== "true" } })
+      .then(refresh).catch((err) => alert(err.message));
+  });
+  $("userRows").querySelectorAll("[data-del]").forEach((b) => {
+    b.onclick = () => {
+      if (!confirm("Remove " + b.dataset.name + "? They will no longer be able to sign in.")) return;
+      App.api("/api/admin/employees/" + b.dataset.del, { method: "DELETE" })
+        .then(refresh).catch((err) => alert(err.message));
+    };
+  });
+}
+
+function renderPayments(subs) {
+  $("payRows").innerHTML = subs.length ? subs.map((s) => `
+    <tr><td>${esc(s.plan_code)}</td>
+        <td style="font-size:12.5px">${new Date(s.period_start).toLocaleDateString()} – ${new Date(s.period_end).toLocaleDateString()}</td>
+        <td>₹${(s.amount_paise / 100).toLocaleString("en-IN")}</td>
+        <td style="font-size:11.5px;color:#5d6b7a">${esc(s.razorpay_order_id || "—")}</td>
+        <td style="font-size:12.5px">${new Date(s.created_at).toLocaleDateString()}</td></tr>`).join("")
+    : '<tr><td colspan="5" style="color:#8793a1;padding:14px">No payments yet.</td></tr>';
+}
+
+boot();
+</script>
+
+</body>
+</html>

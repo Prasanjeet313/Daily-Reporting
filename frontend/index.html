@@ -217,6 +217,7 @@
     .card-foot{flex-direction:column;align-items:flex-start;}
   }
 </style>
+<script src="app/session.js"></script>
 </head>
 <body>
 
@@ -237,7 +238,7 @@
     <p class="section-label">Reporting Tools</p>
     <div class="grid">
 
-      <a class="card" href="Attendance.html">
+      <a class="card" data-feature="attendance" href="Attendance.html">
         <div class="card-top">
           <div class="icon" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M17 11l2 2 4-4"/></svg>
@@ -259,7 +260,7 @@
         </div>
       </a>
 
-      <a class="card" href="Manpower_Intimation.html">
+      <a class="card" data-feature="manpower_intimation" href="Manpower_Intimation.html">
         <div class="card-top">
           <div class="icon" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
@@ -281,7 +282,7 @@
         </div>
       </a>
 
-      <a class="card" href="Shift_Report.html">
+      <a class="card" data-feature="shift_report" href="Shift_Report.html">
         <div class="card-top">
           <div class="icon" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
@@ -299,6 +300,28 @@
         </ul>
         <div class="card-foot">
           <div class="tags"><span class="tag jpg">JPG</span><span class="tag pdf">PDF</span></div>
+          <div class="open">Open tool <span class="arrow">&rarr;</span></div>
+        </div>
+      </a>
+
+      <a class="card" data-feature="telephone_directory" href="Telephone_Directory.html">
+        <div class="card-top">
+          <div class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.69 2.81a2 2 0 0 1-.45 2.11L8.1 9.9a16 16 0 0 0 6 6l1.26-1.26a2 2 0 0 1 2.11-.45c.9.33 1.85.56 2.81.69A2 2 0 0 1 22 16.92z"/></svg>
+          </div>
+          <div>
+            <h2>Telephone Directory</h2>
+            <p class="sub">DVC &amp; DML Contacts</p>
+          </div>
+        </div>
+        <p class="desc">Every contact at the mine, grouped by section, ready to print or save to a phone.</p>
+        <ul class="points">
+          <li>DVC and Develecto Mining Limited contacts</li>
+          <li>Add, edit or remove entries in place</li>
+          <li>Download as PDF or as a .vcf contact file</li>
+        </ul>
+        <div class="card-foot">
+          <div class="tags"><span class="tag pdf">PDF</span><span class="tag">VCF</span></div>
           <div class="open">Open tool <span class="arrow">&rarr;</span></div>
         </div>
       </a>
@@ -327,5 +350,34 @@
   })();
 </script>
 
+
+<script>
+  /* Cards the account has no access to are shown locked rather than hidden,
+     so everyone can see what the organisation's plan includes. */
+  document.addEventListener("session:ready", function (e) {
+    var granted = {};
+    (e.detail.features || []).forEach(function (f) { granted[f.key] = f.granted; });
+
+    document.querySelectorAll(".card[data-feature]").forEach(function (card) {
+      if (granted[card.dataset.feature]) return;
+      card.style.opacity = ".55";
+      card.style.pointerEvents = "none";
+      card.setAttribute("aria-disabled", "true");
+      var open = card.querySelector(".open");
+      if (open) open.innerHTML = "\uD83D\uDD12 No access";
+    });
+
+    var access = e.detail.access || {};
+    if (access.reason === "trial") {
+      var note = document.createElement("p");
+      note.className = "section-label";
+      note.style.cssText = "color:#92400e;background:#fef3c7;border-radius:5px;padding:9px 13px;text-transform:none;letter-spacing:0;font-size:13px;font-weight:600;";
+      note.textContent = "Free trial \u2014 " + access.days_left +
+        " days left. Your administrator can subscribe from the admin console.";
+      var wrap = document.querySelector(".wrap");
+      if (wrap) wrap.insertBefore(note, wrap.firstChild);
+    }
+  });
+</script>
 </body>
 </html>

@@ -202,6 +202,9 @@
 
         @media print { .no-print { display: none !important; } }
     </style>
+<script src="app/session.js" data-feature="shift_report"></script>
+<script src="app/share.js"></script>
+<script src="app/records.js"></script>
 </head>
 <body>
 
@@ -222,10 +225,13 @@
 </label>
 
 <div class="no-print toolbar-actions">
-    <button class="btn btn-export" onclick="downloadPDF()">⬇ Download PDF</button>
-    <button class="btn btn-export" onclick="downloadJPG()">⬇ Download JPG</button>
+    <button class="btn btn-export" id="dlJpgBtn" onclick="downloadJPG()">⬇ Save &amp; Download JPG</button>
+    <button class="btn btn-export wa-btn" id="waBtn" onclick="shareJPG()"><span data-wa-icon></span>Save &amp; Share on WhatsApp</button>
+    <button class="btn btn-export" id="dlPdfBtn" onclick="downloadPDF()">⬇ Download PDF</button>
     <button class="btn btn-blasting" onclick="logGlobalBlasting()">🧨 Log Daily Blasting (2 PM - 4 PM)</button>
 </div>
+
+<div id="records-bar" class="no-print"></div>
 
 <div id="report-container">
     <h2>DAILY SHIFT REPORT - TUBED COAL MINE</h2>
@@ -533,6 +539,7 @@
         // logging a blasting stoppage belongs to the operations report only
         document.querySelector('.btn-blasting').style.display = (view === 'operations') ? '' : 'none';
         document.getElementById('inchargeToggle').classList.toggle('on', view === 'production');
+        if (window.Records) Records.reload();   // operations and production are separate records
         applyInchargeVisibility();
     }
 
@@ -830,6 +837,18 @@
     addProdRow('rom');
     selectView('operations');   // the operations report is what opens first
 
+    Records.attach({
+        kind: recordKind,
+        key: () => ({
+            report_date: document.getElementById('reportDate').value,
+            shift: document.getElementById('shiftSelect').value
+        }),
+        collect: collectRecord,
+        apply: applyRecord,
+        watch: ['#reportDate', '#shiftSelect'],
+        mount: '#records-bar'
+    });
+
     // Calculate Trips Dynamically
     function calcTrips(prefix) {
         const k = parseInt(document.getElementById('kushmahi' + prefix).value) || 0;
@@ -1019,6 +1038,7 @@
 
     // Export PDF
     async function downloadPDF() {
+        Records.commit();
         prepareForPrint();
         const element = beginDesktopCapture();
         try {
@@ -1040,31 +1060,335 @@
         }
     }
 
-    // Export JPG
-    async function downloadJPG() {
+    /* Render the sheet at full desktop width, then put the screen back. */
+    function captureReport() {
         prepareForPrint();
         const element = beginDesktopCapture();
-        try {
-            const canvas = await html2canvas(element, {
-                scale: 2,
-                backgroundColor: '#ffffff',
-                width: element.offsetWidth,
-                height: element.offsetHeight,
-                windowWidth: 1300,
-                scrollX: 0,
-                scrollY: 0
-            });
-            const link = document.createElement('a');
-            link.download = reportFileName('jpg');
-            link.href = canvas.toDataURL('image/jpeg', 0.95);
-            link.click();
-        } catch (err) {
-            console.error(err);
-            alert('Could not generate the image: ' + err);
-        } finally {
+        return html2canvas(element, {
+            scale: 2,
+            backgroundColor: '#ffffff',
+            width: element.offsetWidth,
+            height: element.offsetHeight,
+            windowWidth: 1300,
+            scrollX: 0,
+            scrollY: 0
+        }).finally(() => {
             endDesktopCapture();
             restoreAfterPrint();
+        });
+    }
+
+    /* ───────────────────── the saved record ──────────────────────────────────
+       This page holds two reports, so it writes two kinds of record:
+       shift_operations and shift_production, each per date + shift. */
+
+    const NOT_RESTORED = ['reportDate', 'shiftSelect'];   // these are the key itself
+
+    /* A select may hold a value that was typed in through the custom prompt, so
+       put the option back before selecting it. */
+    function setSelect(select, value) {
+        if (!select || value === undefined || value === null || value === '') return;
+        const has = Array.prototype.some.call(select.options, o => o.value === value);
+        if (!has) {
+            const option = document.createElement('option');
+            option.value = value;
+            option.text = value;
+            select.add(option, select.options[select.options.length - 1]);
         }
+        select.value = value;
+    }
+
+    function controlsIn(root) {
+        return Array.prototype.slice.call(root.querySelectorAll('input, select, textarea'));
+    }
+
+    function readControl(el) {
+        return el.type === 'checkbox' ? el.checked : el.value;
+    }
+
+    function writeControl(el, value) {
+        if (value === undefined || value === null) return;
+        if (el.type === 'checkbox') { el.checked = !!value; return; }
+        if (el.tagName === 'SELECT') { setSelect(el, value); return; }
+        el.value = value;
+        if (el.tagName === 'TEXTAREA') autoResize(el);
+    }
+
+    function fieldsWithIds() {
+        const out = {};
+        controlsIn(document.getElementById('report-container')).forEach(el => {
+            if (el.id) out[el.id] = readControl(el);
+        });
+        const extra = document.getElementById('showIncharge');
+        if (extra) out.showIncharge = extra.checked;
+        return out;
+    }
+
+    function applyFields(fields) {
+        Object.keys(fields || {}).forEach(id => {
+            if (NOT_RESTORED.indexOf(id) !== -1) return;
+            const el = document.getElementById(id);
+            if (el) writeControl(el, fields[id]);
+        });
+    }
+
+    /* ── the production sheet ── */
+
+    function prodRowsOf(kind) {
+        return Array.prototype.slice
+            .call(document.querySelectorAll('#' + kind + '-body .prod-row'))
+            .map(tr => ({
+                kind: kind.toUpperCase(),
+                seam: (tr.querySelector('.seam-pick') || {}).value || '',
+                trips: parseInt((tr.querySelector('.prod-trips') || {}).value, 10) || 0,
+                remarks: (tr.querySelector('.prod-remark') || {}).value || ''
+            }));
+    }
+
+    function collectProduction() {
+        const sm = prodRowsOf('sm');
+        const rom = prodRowsOf('rom');
+        const rows = sm.concat(rom);
+        const sum = list => list.reduce((t, r) => t + r.trips, 0);
+        const incharge = document.getElementById('shiftIncharge');
+        const show = document.getElementById('showIncharge');
+        return {
+            data: {
+                date: document.getElementById('reportDate').value,
+                shift: document.getElementById('shiftSelect').value,
+                incharge: incharge ? incharge.value : '',
+                incharge_shown: show ? show.checked : false,
+                rows: rows
+            },
+            summary: {
+                sm_trips: sum(sm), rom_trips: sum(rom), total_trips: sum(rows),
+                seams: rows.filter(r => r.trips > 0).length
+            },
+            entries: { production: rows }
+        };
+    }
+
+    function applyProduction(data) {
+        const rows = (data && data.rows) || [];
+        if (!rows.length) return;
+        ['sm', 'rom'].forEach(kind => {
+            document.querySelectorAll('#' + kind + '-body .prod-row')
+                .forEach(tr => tr.remove());
+        });
+        rows.forEach(r => {
+            const kind = String(r.kind || 'SM').toLowerCase() === 'rom' ? 'rom' : 'sm';
+            const tr = addProdRow(kind);
+            setSelect(tr.querySelector('.seam-pick'), r.seam);
+            tr.querySelector('.prod-trips').value = r.trips ? r.trips : '';
+            tr.querySelector('.prod-remark').value = r.remarks || '';
+        });
+        ['sm', 'rom'].forEach(kind => {                 // the sheet keeps one line each
+            if (!document.querySelectorAll('#' + kind + '-body .prod-row').length) {
+                addProdRow(kind);
+            }
+        });
+        setSelect(document.getElementById('shiftIncharge'), data.incharge);
+        const show = document.getElementById('showIncharge');
+        if (show) {
+            show.checked = !!data.incharge_shown;
+            applyInchargeVisibility();
+        }
+        renumberProdRows();
+        calcProduction();
+    }
+
+    /* ── the operations log ── */
+
+    function seamGroupsNow() {
+        return Array.prototype.slice
+            .call(document.querySelectorAll('#sm-remarks-cell .seam-group'))
+            .map(g => ({
+                seam: (g.querySelector('.seam-select') || {}).value || '',
+                sector: (g.querySelector('.sector-select') || {}).value || '',
+                trips: parseInt((g.querySelector('.trip-input') || {}).value, 10) || 0
+            }));
+    }
+
+    function opsRowsNow() {
+        const out = [];
+        for (let n = 1; n <= 6; n++) {
+            const body = document.getElementById('sec' + n + '-body');
+            if (!body) continue;
+            const header = body.querySelector('.section-header');
+            const sectionName = header ? header.textContent.trim() : '';
+            body.querySelectorAll('tr').forEach(tr => {
+                if (tr.classList.contains('section-header')) return;
+                const cells = tr.querySelectorAll('td');
+                if (!cells.length) return;
+
+                if (tr.classList.contains('breakdown-row')) {
+                    out.push({
+                        section_no: n, section_name: sectionName, breakdown: true,
+                        line_no: 'STOP',
+                        parameter: cells[1] ? cells[1].textContent.trim() : '',
+                        status: cells[2] ? cells[2].textContent.trim() : '',
+                        metrics: cells[3] ? cells[3].textContent.replace(/\s+/g, ' ').trim() : '',
+                        remarks: '',
+                        html: Records.clean(tr.innerHTML)
+                    });
+                    return;
+                }
+
+                const values = controlsIn(tr).map(readControl);
+                const row = {
+                    section_no: n, section_name: sectionName, breakdown: false,
+                    line_no: cells[0] ? cells[0].textContent.trim() : '',
+                    parameter: cells[1] ? cells[1].textContent.trim() : '',
+                    controls: values,
+                    status: '', metrics: '', remarks: ''
+                };
+                if (values.length === 1) {                 // e.g. 6.1 handover note
+                    row.remarks = String(values[0] || '');
+                } else {
+                    row.status = String(values[0] || '');
+                    row.metrics = String(values[1] || '');
+                    if (cells[4] && cells[4].id === 'sm-remarks-cell') {
+                        row.remarks = seamGroupsNow()
+                            .map(s => [s.seam, s.sector].filter(Boolean).join(' / ') +
+                                      (s.trips ? ' — ' + s.trips + ' trips' : ''))
+                            .join('; ');
+                    } else if (values.length > 2) {
+                        row.remarks = String(values[values.length - 1] || '');
+                    }
+                }
+                out.push(row);
+            });
+        }
+        return out;
+    }
+
+    function collectOperations() {
+        const rows = opsRowsNow();
+        const seams = seamGroupsNow();
+        const incharge = document.getElementById('shiftIncharge');
+        return {
+            data: {
+                date: document.getElementById('reportDate').value,
+                shift: document.getElementById('shiftSelect').value,
+                incharge: incharge ? incharge.value : '',
+                fields: fieldsWithIds(),
+                seams: seams,
+                rows: rows
+            },
+            summary: {
+                stoppages: rows.filter(r => r.breakdown).length,
+                sm_trips: seams.reduce((t, s) => t + s.trips, 0),
+                seams: seams.length
+            },
+            entries: {
+                ops: rows.map(r => ({
+                    section_no: r.section_no, section_name: r.section_name,
+                    line_no: r.line_no, parameter: r.parameter,
+                    status: r.status, metrics: r.metrics, remarks: r.remarks
+                })),
+                production: seams.filter(s => s.seam).map(s => ({
+                    kind: 'SM', seam: s.seam, sector: s.sector, trips: s.trips
+                }))
+            }
+        };
+    }
+
+    function applyOperations(data) {
+        const rows = (data && data.rows) || [];
+        if (!rows.length) return;
+
+        // stoppage rows are added as the shift goes on, so rebuild them first
+        document.querySelectorAll('.breakdown-row').forEach(tr => tr.remove());
+        rows.filter(r => r.breakdown).forEach(r => {
+            const body = document.getElementById('sec' + r.section_no + '-body');
+            if (!body) return;
+            const tr = document.createElement('tr');
+            tr.className = 'breakdown-row';
+            tr.innerHTML = Records.clean(r.html || '');
+            body.appendChild(tr);
+        });
+
+        // then the seam / sector lines inside row 1.1, so the controls line up
+        const cell = document.getElementById('sm-remarks-cell');
+        const stored = (data.seams || []);
+        if (cell && stored.length) {
+            cell.querySelectorAll('.seam-group').forEach((g, i) => { if (i) g.remove(); });
+            const first = cell.querySelector('.seam-group');
+            while (cell.querySelectorAll('.seam-group').length < stored.length && first) {
+                addSeam(first.querySelector('.btn-remove') ||
+                        cell.querySelector('.btn-add') || first);
+            }
+            cell.querySelectorAll('.seam-group').forEach((group, i) => {
+                const s = stored[i] || {};
+                setSelect(group.querySelector('.seam-select'), s.seam);
+                setSelect(group.querySelector('.sector-select'), s.sector);
+                const trips = group.querySelector('.trip-input');
+                if (trips) trips.value = s.trips ? s.trips : '';
+            });
+        }
+
+        applyFields(data.fields);
+
+        // finally each row's own controls, in the order they were read
+        for (let n = 1; n <= 6; n++) {
+            const body = document.getElementById('sec' + n + '-body');
+            if (!body) continue;
+            const saved = rows.filter(r => r.section_no === n && !r.breakdown);
+            const live = Array.prototype.slice.call(body.querySelectorAll('tr'))
+                .filter(tr => !tr.classList.contains('section-header') &&
+                              !tr.classList.contains('breakdown-row'));
+            live.forEach((tr, i) => {
+                const row = saved[i];
+                if (!row || !row.controls) return;
+                controlsIn(tr).forEach((el, j) => writeControl(el, row.controls[j]));
+            });
+        }
+
+        setSelect(document.getElementById('shiftIncharge'), data.incharge);
+        inchargeTouched = true;            // a stored incharge is not overwritten
+        calcSeamTrips();
+        calcProduction();
+    }
+
+    /* The tile that is open decides which record this page is working on. */
+    function recordKind() {
+        return REPORT_VIEW === 'production' ? 'shift_production' : 'shift_operations';
+    }
+
+    function collectRecord() {
+        return REPORT_VIEW === 'production' ? collectProduction() : collectOperations();
+    }
+
+    function applyRecord(data) {
+        return REPORT_VIEW === 'production' ? applyProduction(data) : applyOperations(data);
+    }
+
+    function reportCaption() {
+        const d = document.getElementById('reportDate').value || '';
+        const sh = document.getElementById('shiftSelect').value || '';
+        return VIEW_INFO[REPORT_VIEW].title +
+               (d ? ' | ' + d : '') + (sh ? ' | Shift ' + sh : '');
+    }
+
+    // Export JPG
+    function downloadJPG() {
+        Records.commit();
+        ReportShare.save({
+            filename: reportFileName('jpg'),
+            button: document.getElementById('dlJpgBtn'),
+            capture: captureReport
+        });
+    }
+
+    // Send the JPG straight to WhatsApp
+    function shareJPG() {
+        Records.commit();
+        ReportShare.share({
+            filename: reportFileName('jpg'),
+            caption: reportCaption(),
+            button: document.getElementById('waBtn'),
+            capture: captureReport
+        });
     }
 </script>
 

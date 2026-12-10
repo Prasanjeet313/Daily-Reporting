@@ -222,6 +222,9 @@
     .toolbar .right{ grid-template-columns:1fr; }
   }
 </style>
+<script src="app/session.js" data-feature="manpower_intimation"></script>
+<script src="app/share.js"></script>
+<script src="app/records.js"></script>
 </head>
 <body>
 
@@ -234,13 +237,15 @@
       <span id="dayLabel" style="font-size:13px;color:#444;"></span>
     </div>
     <div class="right" style="display:flex;gap:8px;flex-wrap:wrap;">
-      <button class="btn btn-jpg" onclick="downloadJPG()">⬇ Download JPG</button>
-      <button class="btn btn-pdf" onclick="downloadPDF()">⬇ Download PDF</button>
+      <button class="btn btn-jpg" id="dlJpgBtn" onclick="downloadJPG()">⬇ Save &amp; Download JPG</button>
+      <button class="btn wa-btn" id="waBtn" onclick="shareJPG()"><span data-wa-icon></span>Save &amp; Share on WhatsApp</button>
+      <button class="btn btn-pdf" id="dlPdfBtn" onclick="downloadPDF()">⬇ Download PDF</button>
       <button class="btn btn-xlsx" onclick="downloadXLSX()">⬇ Download Excel</button>
     </div>
   </div>
   <div class="hint">Any name / designation / total in the report below can be clicked and edited directly before you export it (e.g. to add a last-minute change). Editing here does not change the source roster data.</div>
 
+  <div id="records-bar" class="no-print"></div>
   <p class="fit-note">Report shown scaled to fit — the downloaded JPG/PDF are always full desktop size.</p>
   <div class="report-wrap">
   <div class="report-scaler" id="reportScaler">
@@ -344,6 +349,7 @@ function selectCrew(id){
   buildCrewTiles();
   buildReport(document.getElementById('datePick').value);
   fitReport();
+  if (window.Records) Records.reload();      // each crew has its own record
 }
 const SHIFT_COLS = ['A','B','C','G.S','OFF'];
 
@@ -495,6 +501,16 @@ document.getElementById('datePick').addEventListener('change', function(){
 setDateToToday();
 buildCrewTiles();
 buildReport(document.getElementById('datePick').value);
+
+Records.attach({
+  kind: 'manpower',
+  key: () => ({ report_date: document.getElementById('datePick').value, crew: CREW.id }),
+  collect: collectManpower,
+  apply: applyManpower,
+  reset: () => { buildReport(document.getElementById('datePick').value); fitReport(); },
+  watch: ['#datePick'],
+  mount: '#records-bar'
+});
 window.addEventListener('load', fitReport);
 fitReport();
 
@@ -539,12 +555,132 @@ function setDateToToday(){
   input.value = iso < input.min ? input.min : (iso > input.max ? input.max : iso);
 }
 
+/* ─────────────────────── the saved record ───────────────────────────────────
+   One record per date and crew. The grid cells are editable, so the snapshot
+   keeps their markup (cleaned) and the flat rows carry the names for the
+   dashboards. */
+
+const QUICK_IDS = ['qvA','qvB','qvC','qvG','qvOFF','qvTOTAL',
+                   'totA','totB','totC','totG','totOFF'];
+
+function visibleCols(){
+  return CREW.restColumn ? SHIFT_COLS : SHIFT_COLS.filter(s => s !== 'OFF');
+}
+
+/* "1. A Kumar<br><span class=desig>Overman</span>" -> "A Kumar" */
+function namesIn(html){
+  const box = document.createElement('div');
+  box.innerHTML = Records.clean(html);
+  return Array.from(box.querySelectorAll('.line')).map(line => {
+    const copy = line.cloneNode(true);
+    copy.querySelectorAll('.desig').forEach(s => s.remove());
+    return copy.textContent.replace(/\s+/g, ' ').replace(/^\s*\d+\.\s*/, '').trim();
+  }).filter(Boolean);
+}
+
+function collectManpower(){
+  const cols = visibleCols();
+  const rows = [];
+  document.querySelectorAll('#gridBody tr').forEach(tr => {
+    const cells = tr.querySelectorAll('td');
+    if (cells.length < 2) return;                  // the "no roster" notice row
+    const cellHtml = {};
+    cols.forEach((sc, i) => {
+      if (cells[i + 1]) cellHtml[sc] = Records.clean(cells[i + 1].innerHTML);
+    });
+    rows.push({ location: cells[0].textContent.trim(), cells: cellHtml });
+  });
+
+  const quick = {};
+  QUICK_IDS.forEach(id => {
+    const el = document.getElementById(id);
+    quick[id] = el ? el.textContent.trim() : '';
+  });
+
+  const title = document.querySelector('#report .title-bar');
+  const note = document.getElementById('dutyNote');
+  const flat = [];
+  rows.forEach(r => cols.forEach(sc => {
+    namesIn(r.cells[sc] || '').forEach(name =>
+      flat.push({ location: r.location, shift: sc, name: name }));
+  }));
+
+  return {
+    data: {
+      crew: CREW.id,
+      date: document.getElementById('datePick').value,
+      title: title ? Records.clean(title.innerHTML) : '',
+      subtitle: Records.clean(document.getElementById('subtitleLine').innerHTML),
+      note: note ? note.textContent : '',
+      columns: cols,
+      rows: rows,
+      quick: quick
+    },
+    summary: {
+      total: parseInt(quick.qvTOTAL, 10) || 0,
+      A: parseInt(quick.qvA, 10) || 0,
+      B: parseInt(quick.qvB, 10) || 0,
+      C: parseInt(quick.qvC, 10) || 0,
+      'G.S': parseInt(quick.qvG, 10) || 0,
+      OFF: parseInt(quick.qvOFF, 10) || 0,
+      deployed: flat.length
+    },
+    entries: { manpower: flat }
+  };
+}
+
+function applyManpower(data){
+  const rows = (data && data.rows) || [];
+  if (!rows.length) return;                        // nothing stored for this date
+  const cols = (data.columns && data.columns.length) ? data.columns : visibleCols();
+
+  document.getElementById('gridBody').innerHTML = rows.map(r =>
+    '<tr><td class="loc">' + Records.clean(r.location || '') + '</td>' +
+    cols.map(sc =>
+      '<td class="cell" contenteditable="true">' + Records.clean((r.cells || {})[sc] || '') +
+      '</td>').join('') + '</tr>').join('');
+
+  if (data.quick) {
+    QUICK_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el && data.quick[id] !== undefined) el.textContent = data.quick[id];
+    });
+  }
+  if (data.subtitle) {
+    document.getElementById('subtitleLine').innerHTML = Records.clean(data.subtitle);
+  }
+  const title = document.querySelector('#report .title-bar');
+  if (title && data.title) title.innerHTML = Records.clean(data.title);
+  const note = document.getElementById('dutyNote');
+  if (note) {
+    note.textContent = data.note || '';
+    note.style.display = data.note ? 'block' : 'none';
+  }
+  fitReport();
+}
+
+function reportCaption(){
+  const sub = document.getElementById('subtitleLine');
+  const line = sub ? sub.textContent.replace(/\s+/g, ' ').trim() : '';
+  return 'Manpower Intimation — Tubed Coal Mines' + (line ? ' | ' + line : '');
+}
+
 function downloadJPG(){
-  captureDesktop().then(canvas=>{
-    const link = document.createElement('a');
-    link.download = 'Manpower_Intimation_'+todayTag()+'.jpg';
-    link.href = canvas.toDataURL('image/jpeg', 0.95);
-    link.click();
+  Records.commit();
+  ReportShare.save({
+    filename: 'Manpower_Intimation_'+todayTag()+'.jpg',
+    button: document.getElementById('dlJpgBtn'),
+    capture: captureDesktop
+  });
+}
+
+function shareJPG(){
+  Records.commit();
+  ReportShare.share({
+    filename: 'Manpower_Intimation_'+todayTag()+'.jpg',
+    caption: reportCaption(),
+    button: document.getElementById('waBtn'),
+    capture: captureDesktop
   });
 }
 

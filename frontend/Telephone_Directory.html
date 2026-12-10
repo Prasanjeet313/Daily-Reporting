@@ -377,6 +377,8 @@
     display:flex; flex-direction:column; gap:5px;
   }
 </style>
+<script src="app/session.js" data-feature="telephone_directory"></script>
+<script src="app/share.js"></script>
 </head>
 <body>
 
@@ -393,7 +395,8 @@
       </select>
     </label>
     <button class="tb-btn tb-manage" onclick="openEditor()">✎ Add / edit contacts</button>
-    <button class="tb-btn tb-pdf" id="pdfBtn" onclick="downloadPdf()">⬇ Download PDF</button>
+    <button class="tb-btn tb-pdf" id="pdfBtn" onclick="downloadPdf()">⬇ Save &amp; Download PDF</button>
+    <button class="tb-btn wa-btn" id="waBtn" onclick="sharePdf()"><span data-wa-icon></span>Save &amp; Share on WhatsApp</button>
     <button class="tb-btn tb-vcf" id="vcfBtn" onclick="downloadVcf()">⬇ Download contacts (.vcf)</button>
     <button class="tb-btn tb-manage" onclick="resetData()" title="Discard local edits">↺ Reset</button>
   </div>
@@ -1026,37 +1029,47 @@
     flash('Saved ' + list.length + ' contacts as .vcf');
   }
 
-  async function downloadPdf(){
-    var btn = document.getElementById('pdfBtn');
-    var label = btn.textContent;
+  var PDF_NAME = 'DVC_Tubed_Coal_Mines_Telephone_Directory.pdf';
+
+  /* Build the directory as a PDF blob, so it can be saved or sent. */
+  async function makeDirectoryPdf(){
     var root = document.getElementById('directoryRoot');
-    btn.disabled = true;
-    btn.textContent = 'Preparing PDF…';
     root.classList.add('exporting');
     try{
       if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      if (!window.html2pdf){
+        window.print();
+        throw new Error('the PDF library did not load, so the print dialog was opened instead');
+      }
       var opt = {
         margin: 0,
-        filename: 'DVC_Tubed_Coal_Mines_Telephone_Directory.pdf',
+        filename: PDF_NAME,
         image: { type: 'jpeg', quality: 0.98 },
         html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
         jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
         pagebreak: { mode: ['css', 'legacy'] }
       };
-      if (window.html2pdf){
-        await window.html2pdf().set(opt).from(root).save();
-        flash('PDF downloaded');
-      } else {
-        window.print();
-      }
-    } catch (err){
-      console.error(err);
-      window.print();
+      return await window.html2pdf().set(opt).from(root).outputPdf('blob');
     } finally {
       root.classList.remove('exporting');
-      btn.disabled = false;
-      btn.textContent = label;
     }
+  }
+
+  function downloadPdf(){
+    ReportShare.saveDoc({
+      filename: PDF_NAME,
+      button: document.getElementById('pdfBtn'),
+      make: makeDirectoryPdf
+    });
+  }
+
+  function sharePdf(){
+    ReportShare.shareDoc({
+      filename: PDF_NAME,
+      caption: 'Telephone Directory — DVC Tubed Coal Mines, Latehar',
+      button: document.getElementById('waBtn'),
+      make: makeDirectoryPdf
+    });
   }
 
   /* ===================== boot ===================== */

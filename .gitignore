@@ -2,3 +2,23 @@
 # The roster data in roster-config.js was built from these; the pages
 # never load them at runtime, so they are not deployed.
 References/
+
+# Secrets — never commit. Copy backend/.env.example to backend/.env instead.
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.local
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Node / tooling
+node_modules/
+.vercel/
+.DS_Store
+Thumbs.db

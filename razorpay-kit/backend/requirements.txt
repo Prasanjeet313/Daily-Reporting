@@ -1,0 +1,4 @@
+fastapi>=0.110
+razorpay>=1.4.1
+# only if you use PostgresPaymentStore:
+psycopg2-binary>=2.9

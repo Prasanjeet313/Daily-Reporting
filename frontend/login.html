@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sign in — Tubed Reporting</title>
+<style>
+  :root{ --navy:#14243d; --navy-mid:#1d3a63; --line:#d7dee7; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+        background:linear-gradient(160deg,#eef2f7 0%,#dde5ef 100%); padding:20px;
+        font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif; color:#1a2733; }
+  .card{ width:100%; max-width:400px; background:#fff; border-radius:10px;
+         box-shadow:0 14px 40px rgba(16,32,56,.16); overflow:hidden; }
+  .head{ background:var(--navy); color:#fff; padding:22px 26px 18px; }
+  .head h1{ margin:0; font-size:19px; letter-spacing:.4px; }
+  .head p{ margin:5px 0 0; font-size:12.5px; color:#a9c0da; }
+  form{ padding:22px 26px 26px; }
+  label{ display:block; font-size:12px; font-weight:600; color:#51616f; margin:13px 0 5px;
+         letter-spacing:.2px; }
+  input{ width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:6px;
+         font-size:15px; font-family:inherit; background:#fbfcfe; }
+  input:focus{ outline:none; border-color:var(--navy-mid); background:#fff; }
+  button{ width:100%; margin-top:20px; padding:12px; background:var(--navy); color:#fff;
+          border:none; border-radius:6px; font-size:15px; font-weight:700; cursor:pointer;
+          font-family:inherit; }
+  button:hover:not(:disabled){ background:var(--navy-mid); }
+  button:disabled{ opacity:.6; cursor:progress; }
+  .msg{ margin-top:14px; padding:10px 12px; border-radius:6px; font-size:13px; display:none; }
+  .msg.err{ display:block; background:#fdeceb; color:#9b1c16; border:1px solid #f5c6c3; }
+  .msg.info{ display:block; background:#eef4fd; color:#1d3a63; border:1px solid #cfe0f6; }
+  .foot{ padding:0 26px 22px; font-size:11.5px; color:#8793a1; text-align:center; line-height:1.6; }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="head">
+    <h1>Tubed Reporting</h1>
+    <p>Sign in with the details your administrator gave you</p>
+  </div>
+
+  <form id="loginForm" autocomplete="on">
+    <label for="org">Organisation code</label>
+    <input id="org" name="organization" autocapitalize="none" autocorrect="off" required
+           placeholder="e.g. tubed-coal-mines">
+
+    <label for="username">Username</label>
+    <input id="username" name="username" autocapitalize="none" autocomplete="username" required>
+
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+
+    <button type="submit" id="submitBtn">Sign in</button>
+    <div class="msg" id="msg"></div>
+  </form>
+
+  <div class="foot">Trouble signing in? Contact your site administrator.</div>
+</div>
+
+<script src="app/session.js" data-guard="off"></script>
+<script>
+  var params = new URLSearchParams(location.search);
+  var msg = document.getElementById("msg");
+
+  function show(text, kind) {
+    msg.textContent = text;
+    msg.className = "msg " + (kind || "err");
+  }
+
+  if (params.get("expired")) show("Your session has ended. Please sign in again.", "info");
+
+  // remember the organisation code between visits — it rarely changes
+  var savedOrg = null;
+  try { savedOrg = localStorage.getItem("last_org_code"); } catch (e) {}
+  if (savedOrg) document.getElementById("org").value = savedOrg;
+
+  if (App.Session.token()) location.replace(params.get("next") || "index.html");
+
+  document.getElementById("loginForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var btn = document.getElementById("submitBtn");
+    btn.disabled = true;
+    btn.textContent = "Signing in…";
+    msg.className = "msg";
+
+    App.login(
+      document.getElementById("org").value.trim(),
+      document.getElementById("username").value.trim(),
+      document.getElementById("password").value
+    ).then(function (session) {
+      try { localStorage.setItem("last_org_code", session.organisation.code); } catch (e) {}
+      location.replace(params.get("next") || "index.html");
+    }).catch(function (err) {
+      show(err.message);
+      btn.disabled = false;
+      btn.textContent = "Sign in";
+    });
+  });
+</script>
+
+</body>
+</html>
