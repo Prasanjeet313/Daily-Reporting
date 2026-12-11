@@ -34,16 +34,31 @@ monthly summaries that come once shift data is stored.
 Nothing to run by hand — the API applies `backend/app/schema.sql` on every boot and
 the script is safe to re-run.
 
-Copy the connection string from **Project Settings → Database → Connection string →
-Session pooler**:
+Press **Connect** at the top of the Supabase dashboard and copy the **session
+pooler** string. It looks like this, but **copy it — do not assemble it**:
 
 ```
-postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres
+postgresql://postgres.<project-ref>:<password>@aws-<index>-<region>.pooler.supabase.com:5432/postgres
 ```
 
-> Use the **session pooler** URL on Render, not `db.<ref>.supabase.co`. The direct
-> host only resolves over IPv6 and Render cannot reach it — you get
-> `Network is unreachable`. The direct host is fine from a local machine with IPv6.
+> The `aws-<index>` part is a pooler *cluster* index, not a number you can guess
+> from your region: a region can have several clusters and your project sits on
+> one of them. Composing the host by hand gives
+> `FATAL: (ENOTFOUND) tenant/user postgres.<ref> not found`, which looks like a
+> credentials problem and is not one.
+
+> Use the **session pooler** on Render, not `db.<ref>.supabase.co`. On the free
+> plan the direct host is IPv6-only and Render has no IPv6, so you get
+> `Network is unreachable`. The shared pooler is IPv4 on every plan. The direct
+> host is fine from a local machine that has IPv6.
+
+> Port **5432** (session mode), not 6543. Transaction mode does not support
+> prepared statements, which psycopg uses, so 6543 will fail in odd ways.
+
+If the Connect dialog offers no session pooler string at all, the shared pooler
+is not available for that project, and a Render deploy needs either Supabase's
+paid IPv4 add-on (which swaps the direct host's AAAA record for an A record) or a
+host with IPv6 egress.
 
 #### Looking at the data in DBeaver
 

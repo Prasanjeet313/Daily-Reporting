@@ -30,54 +30,55 @@
 
   *{ box-sizing:border-box; }
 
-  html,body{
-    margin:0; padding:0;
-    background:var(--desk);
-    font-family:'Inter',system-ui,-apple-system,sans-serif;
-    color:var(--ink);
-    -webkit-font-smoothing:antialiased;
-  }
+  html{ margin:0; padding:0; }
 
-  /* ===================== toolbar ===================== */
-  .toolbar{
-    position:sticky; top:0; z-index:60;
-    display:flex; align-items:center; flex-wrap:wrap; gap:9px 14px;
-    background:var(--ink); color:#fff;
-    padding:9px 18px;
-    box-shadow:0 2px 10px rgba(0,0,0,.28);
+  /* ===================== find a contact =====================
+     The printable sheet is A4 at a fixed 210mm, so on a phone it is a picture
+     of a page rather than something you can read, let alone dial from. The
+     list below is the phone's view of the same data: search, then tap to call.
+     The sheet itself is unchanged, for printing and for WhatsApp. */
+  .dir-list { display: flex; flex-direction: column; }
+  .dir-group {
+    position: sticky; top: 0; z-index: 2;
+    display: flex; align-items: center; gap: var(--t-sp-2);
+    background: var(--t-surface-2);
+    border-top: 1px solid var(--t-line); border-bottom: 1px solid var(--t-line);
+    padding: 7px var(--t-sp-4);
+    font-size: 10.5px; font-weight: 700; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--t-ink-soft);
   }
-  .toolbar .tb-mark{
-    width:30px; height:30px; border-radius:4px; background:#fff;
-    display:flex; align-items:center; justify-content:center; flex:0 0 auto;
-    padding:2px;
+  .dir-group em {
+    font-style: normal; font-size: 9.5px; letter-spacing: .06em;
+    border-radius: var(--t-r-pill); padding: 1px 7px;
+    background: var(--t-surface); border: 1px solid var(--t-line);
+    color: var(--t-ink-faint);
   }
-  .toolbar .tb-mark img{ max-width:100%; max-height:100%; display:block; }
-  .toolbar .tb-title{ font-size:13.5px; font-weight:700; letter-spacing:.2px; line-height:1.25; }
-  .toolbar .tb-title small{
-    display:block; font-weight:500; font-size:11px; color:#9BA6B4; letter-spacing:.3px;
+  .dir-row {
+    display: flex; align-items: center; gap: var(--t-sp-3);
+    padding: var(--t-sp-3) var(--t-sp-4);
+    border-bottom: 1px solid var(--t-line-soft);
   }
-  .toolbar .spacer{ margin-left:auto; }
-  .toolbar .status{ font-size:11.5px; color:#F2B45C; }
-  .tb-btn{
-    display:inline-flex; align-items:center; gap:6px;
-    border:1px solid transparent; border-radius:5px;
-    font-family:inherit; font-weight:600; font-size:12.5px;
-    padding:8px 13px; cursor:pointer; letter-spacing:.2px;
-    transition:filter .15s ease, background .15s ease;
+  .dir-row:last-child { border-bottom: 0; }
+  .dir-row__who { flex: 1 1 auto; min-width: 0; }
+  .dir-row__name { font-size: 15px; font-weight: 650; line-height: 1.3; }
+  .dir-row__role { font-size: 12px; color: var(--t-ink-faint); margin-top: 2px; }
+  .dir-nums { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+  /* The number is the point of the page, so it is something you tap, not read. */
+  .dir-num {
+    display: inline-flex; align-items: center; min-height: 40px;
+    padding: 8px 13px; border-radius: var(--t-r-sm);
+    background: var(--t-navy-100); color: var(--t-navy-600);
+    border: 1px solid var(--t-navy-300);
+    font: 600 14px/1 'IBM Plex Mono', ui-monospace, monospace;
+    letter-spacing: .02em; text-decoration: none; white-space: nowrap;
   }
-  .tb-btn:hover:not(:disabled){ filter:brightness(1.1); }
-  .tb-btn:disabled{ opacity:.5; cursor:progress; }
-  .tb-manage{ background:#2B3543; color:#E7ECF3; border-color:#3D4857; }
-  .tb-mode{
-    display:inline-flex; align-items:center; gap:6px;
-    font-size:11.5px; color:#9BA6B4; font-weight:600; letter-spacing:.2px;
+  .dir-num:hover { background: var(--t-surface-2); }
+  .dir-tools { display: grid; gap: var(--t-sp-2); }
+  @media (min-width: 620px) {
+    .dir-tools { grid-template-columns: 1fr auto; align-items: center; }
   }
-  .tb-mode select{
-    background:#2B3543; color:#E7ECF3; border:1px solid #3D4857; border-radius:5px;
-    font-family:inherit; font-size:12.5px; font-weight:600; padding:7px 8px; cursor:pointer;
-  }
-  .tb-pdf{ background:#E6EBF2; color:#16202E; }
-  .tb-vcf{ background:#1B7F55; color:#fff; }
+  .dir-extra { display: grid; gap: var(--t-sp-2); grid-template-columns: 1fr 1fr; }
+  @media (max-width: 480px) { .dir-extra { grid-template-columns: 1fr; } }
 
   /* ===================== editor drawer ===================== */
   .drawer{
@@ -184,6 +185,19 @@
   .ed-empty{ padding:14px; text-align:center; color:#8A93A0; font-size:12px; }
 
   /* ===================== A4 pages ===================== */
+    /* #directoryRoot is what html2pdf draws, so its pixels must not move. It
+     used to take its font and colour by inheritance from the page; it states
+     them itself now, which leaves the chrome around it free to change.
+     Touch these two lines and re-run the export pixel diff. */
+  #directoryRoot, #measure{
+    font-family:'Inter',system-ui,-apple-system,sans-serif;
+    color:var(--ink);
+    /* The layout engine measures rendered text to choose a type size and a
+       page count, so smoothing is not cosmetic here: dropping it moved every
+       row by four pixels. #measure has to match the sheet exactly or it
+       measures something the sheet will not be. */
+    -webkit-font-smoothing:antialiased;
+  }
   #directoryRoot{ padding:20px 0 46px; }
 
   .page{
@@ -377,30 +391,55 @@
     display:flex; flex-direction:column; gap:5px;
   }
 </style>
+<link rel="stylesheet" href="app/ui.css">
 <script src="app/session.js" data-feature="telephone_directory"></script>
 <script src="app/share.js"></script>
 </head>
-<body>
+<body class="t-app t-app--bar">
 
-  <div class="toolbar no-print">
-    <span class="tb-mark"><img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEBLAEsAAD/2wBDABIMDhAOCxIQDxAUExIVGy0dGxkZGzcoKiEtQjpFREA6Pz5IUWhYSE1iTj4/WntcYmtvdHZ0RleAiX9xiGhydHD/2wBDARMUFBsYGzUdHTVwSz9LcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHD/wgARCADkALcDASIAAhEBAxEB/8QAGgAAAwEBAQEAAAAAAAAAAAAAAAQFAwIBBv/EABcBAQEBAQAAAAAAAAAAAAAAAAABAgP/2gAMAwEAAhADEAAAAcWfLW8xiySxiyEYshGLIRiyEYshGLKKKHu1YFfqWMWQ+cNjpnSzGs89GWuWasKc7y6SnBkVXKQLwwLLU0trvXSzpkhZhXTsDOoQHbGlmNZ56FWuM2PRn6bzm1KqV1MfUH+c1YoIupDR5vE/px+oN6FdlAM2EB2xpZjWeevJlOAOEt7WfKUtUtJtRlq6rke7xbgwijyP9LoWVN4ji3AOeoQHbGlmNZ56FmfmTn6L533ebcP3UrTLqmLrzCNNfoEKOb8vVxQ3n6ZCVzLX1hulsDnqEB2xpZjWeejLWTFEXBjtTEp+TtRgXBz1IHMsA36WDfpZcqgSwgO2NLMazz0TqM6KKTssey74O2JHVUyV3FQm+FMUblAAnUZ1lECWEB2xpZjWeeidRnRQk1o9UOe+IjVY9jc4X8ejxY3OsGeJXO5VKXudRnJRAlhAdsaWY1nnonUZ0OyacymdlGzHqb5qWMXvmsr2WDaz+XW7FcOtpXZ22MUQJYQHbGlmNZ56J1GdDKDi1nDiTp33wtK37jkPfO2c7NEG9VS1dVTPrnpaIGbCA7Y0sxrPPRHsToJ/0BUbamE7iisMapN5IMqs6SbMexZLXuJB1z1LRAzYQHbGlmNZ56I9iUbG3sYG4YeMAudaVphhMsudZqy+eOo2b9ZhVAxqEB2xpZjWeej5z6NSIhbNyL5bCH7bCJ7aCJ7aCH7bCJ7aCJ3YIbAxqEB2xpZh1ed3lPcSojxYj66CfjoIjwIjwJ+OgiPAl20DRgZsk5O2dgIAKAAAAAAAAAAAAAAAAI//xAApEAACAgEEAwABBAIDAAAAAAACAwABBBITFDMQETQhIiMkMSAwMkFD/9oACAEBAAEFAgC2HxmTjMnGZOMycZk4zJxmTjMnGZOMycZk4zJxmTjMnGZOMycZk4zJxmTjMnGZCqwPF7v9zMkRnLKBlVcq/decj6MXu8MOljylzlLnKXOUucpc5S5ylzlLnKXOUuOyKIFWqpyFRhJOkO27EtQ+H/Ri93hgUYlx6v8Ajy9NsyEgC0qAlKXunxlx6QBeOoWAI1b8lYriUASuMucZcWNE8a0j4f8ARi93jJv0nGWJlsKmtNFl37Ti9H/otJaswq0YfUH1Zv8AWuwxOQ2br5j/AEeX/Ri93gq1VtsSfJOev1ZXqkIrVipZtEWVDAtGH1B9Wb/Sxo8VOPtlE/V5f9GL3eOXOXOXDcBktgMprdmyeBRBhZudQFyqqJbTCLTVXlDU5dSsoffJCrU/cPw/6MXu8MSS/CsezFyLXVXdWf72PMVd6ssL9zGDSpzNw1LJllilVeMTu8P+jF7vDyqlRRUS8kqpUxenIDQxBUSsgqpSQ1sv+phlWm79VygnKCLcJl4f9GL3eCu7uVd1Lv3FrthDXqsoNS6u6l3dzED0EyVXRSyK/OJ2+H/Ri93jbCbYTbCbYSq9edsJthP687YTaXKAam0EoBHy/wCjF7vAUTGbFzYubFxqyBa1WQbFzYubFzYubFzYubFzYubFzYuHRLZ4f9GL3eMbsg5A3FHuDk9COme6nuv9GT2+H/Ri93jG7JpU61EFjk9C98gtM2sebCbnHMZreuLeB/45Pb4f9GL3eMbslp12ihEMno1FdKxxGsoApasezrY00GVdSwU+tTEWJUVeMnt8P+jF7vGN2QksC0r2wyeir9XT7KmA5li2xFmT7peMNVaBinUyioschKiGZPb4f9GL3eMbsOtQ0xiZjCXvJ6FUoF8kbuzOqHKCaVuotxVW9jJeOyolm4IfsOmT2+H/AEYvd4xuxo61rcS5j0bGZPRay0J7rr3V16tKLgs9GxegwMTrJ/QbRpyMc9asnt8P+jF7vGN2P1ba3VdKM2uyehHSICMtgVK0FL/FGWo8dm4DFXTzxSmIUV+3lZPb4f8ARi93jG7MgyWIUp0Fv6snoR0usjZWOuqLH9RDNcvGCy26Sb/wIHR0Xoct/wCnJye3w/6MXu8LOwYTSKtBxWpcYZmCnCI2dBkCYl4L8ZjmbYk4jJvUGOdgPunZf/LJ7fD/AKMXu8Y3Z/gQiUvGXcDHESu/VK/dyHK3a2SFjfwpRalvH+Rk/l2T2+H/AEYvd4WqmM4oTihOKE4oTihON6nrImwRy7FQVkruVe411a6sWY8TdtyK/XmZPb4f9GL3eEmIM31zeXN9c31zfXN5cLJCrp67rJMDCvzazUA0/wDkG1RAgxWvGIAFxibPD/oxe7w2rpmm6GhuxEbKVV3fr1ZVY3Y3Vab00N3QjZX/ANlVjZDYzTdD6v0qvbPD/oxe7xbaq9ybk3Pc3fc3am56m56m5c3Jue5u1N31Nz1NybsFlXfh/wBGL3eOV6lZV6ryr1FlXcLLux5f4HLuqHKv3yr1XlX7PKu65f4HLvSOVcrKvVy71crVfh/0Y5ULd5c3lzWma0zWma0zWma0zWma0zWma0zWma0zWma0zWma0zWmby5vLjrq37IzZGbIzZGbIzZGbIzZGbIzZGbIzZGbIzZGbIzZGbIzZGbIzZGbIzZGUkZ//8QAHBEAAwEAAwEBAAAAAAAAAAAAAAERECAhMDFA/9oACAEDAQE/ASEIQhCHRCYtud8Fq8VqGd48RTsuoYtoj4Uur0XoseLwWPXzXosnFcVyvJDIQhCEITV+j//EACIRAAIBBQEAAwADAAAAAAAAAAABAhAREiExQTBRgSJhcf/aAAgBAgEBPwFuxkzJmTMmZMyZdn8jJmTpLtLIsiyNFkasaJURLtHvh7RL7Ps8G0SoiXSNiyRZPhFGrkkkKP2WTHFURLpFXGri0J7MST2dQojiqIl0XxIl0Qj0sWLVVES6IR6SOI/2qoiXRCPSxFXpf6ou0RLohcPaaFo9L+VRLoi5c1V/0J1RLojZs2bFEtT2iJdIuxkZGRkZGRkZURIR+H5T8Pyn5VfL/8QALhAAAgECBAUDBAIDAQAAAAAAAAECETEQIUFxAxIiMlEzYZETIKGxI4EwQoKS/9oACAEBAAY/AqIui6Loui6Loui6Loui6Loui6Loui6Loui6Lo5WPb/PRdTO1HUqFV9kh7Y1ZqampqampqampqUhUrOrO1/BkmnsUfaJrXGQ9saSP9nsWmdPaVj5HKWh4Rr8lUVl5OXSpHl1E3U1+TX5OV2ElpjIe2MqD5tDtMuHl5E/cdfJ/E37CnOVWcuo9z/ogRauX/Br/wCRfZIe2LTKxzR2HVkKlqkkh1idMfkfEmPc/wCiAos5m64f2/skPbHs/J2fk7PyJy4f5KL4KcmTOrhVKR4dDlcanpnZT3KyodMTsM4tGUDl5aYyHtjnbCrdCt0VRXXDn0OfTD3eZ7aGRk08f6xkPbF11wVBrV4IfhioOuoli46lWdrO1lEnjIe2Obrhk6GZRFEV1Rk6Gbqc3nDnVnhm28f6xkPbHtXwdq+DtXwdi+DLHsXwdi+Ps7F8HZH4MopHZH4MopYyHtjPrkqM9WZ6sz1Zjl9SYpfVnmerM9WZ6sz1ZnqzPVmerM9WZ6sz1ZkOuTq8ZD2x4u+EubKhWhIjthcv/g4W+Mh7Y8XfByq4vUpCyJCUemPk/k4x6n5Mp/k6OKzqjzI8P3+3hb4yHtjxd8HLhSVGUi6+SRSrKyzZWiTKvJHROSZ1qpVXKT6oeSqtjwt8ZD2x4u+DUM0ympIqZcKTKuJ18OXwUgqHVmysOlnJO/7OaOcGVWHC3xkPbHi7jXkcZf0Oc9SQpSpV+SkU2VfDy3M00aM6euP5OWOVSv6HGd9TkfZLDhb4yHtjxdxocZ/k+pKyJCndENyhQ5m3F6HJPu/Z9WCtdFYsjNdxVbo90cLfGQ9seLuPluP6qTpqLSK0RIjsZRSM5IqqPByM7opHLmKqXMyUHoShozhb4yHtjxdxOI21R6ihwo0VSRHY+lHLydtSvDfKxqXciuZFxs8mc6vF1Koj7rM4cjhb4yHtjxKQcsyj4DoZQkV+lJscfpSQoTrFo561jLwdLTwj7orSoq2rYlscydGKt6nD3OFvjIe2PF3+3NJng5qsqx8T/VWL0Ip6u5LYTOH7nDicLfGQ9seJWuTLyLyLyLyLyK8ObTO6J/LOvsjwjVFV2x/ZyLUrF1iKUtBvSJwt8ZD2x4nM6ZnejvR3o70d6O9GWex3UMpKqPByqSOZ9thrmRJ16vA3KSqzh8rrnjIe2Mq+StMitMkZKpRXKalHkJtXOamQ2lYoimpR3M1Q5qZFaZEaecZD2xpOL+Dqg+UqoPlP44P9HTCXN7ozhLm2KcSLrtU64OmhXkfIdEHQ/ji6+6OyXN4oUnB82x1wf7Kyg+Uyg+XYpCP4xkPbFpxqZrItl4OlUMlRnbmdSqOqK0y8CosjpVDtzM1VnUqmay8HbkJRVKvGQ23Q70d6LxLxLxLxLxLxLxLxLxLxLxLxLxLxLxLxLxO9HehtF2XZdl2XZdl2XZdl2XZdl2XZdl2XZdl2XZdl2XZ//8QAKBAAAgECBgIDAAIDAAAAAAAAAAERITEQQVFhcfCh8YGRsSDRMEDB/9oACAEBAAE/IWR9b1Z7096e9PenvT3p7096e9PenvT3p7096e9PenvT3p7096e5G1lVoec/zs/oLDkp9o2jnKohTJTz/h0cHnMas4mKGx9TY+psfU2PqbH1Nj6mx9TY+psfU2PqU1G7t6FJWZKKCSoUAfHktoTErbTJirSqx7ODzmORi4kb7BIkgI5NXEJTmi4opzKzJxKlVkMJhG9zKzH1DlQuTnmoSQO6ZYjeTWpthtgkZxoTYWLs4POYs+ELylkNiO+qPMISVTRkdBKRJp07sFXNGVxJM5zhNvkeQxbOQmuFN4IZtrvL/h2cHnMU2U6Dht6iX6TKL/koVI1muwiOwkDbicpFzE0eqJ1ET1Eu3LavhNvkeYy2o0XFlaMLHS/8Ozg85g7YSIRBlRtUFDlM6sIQksxOC1jayRevEzMmSzm4lKQ+RjhYKQ9glqM4Y19G8+x6CDWZG5q72EwGomZx7ODzmDsVqD1LBIjXahBr39BSZDWYkaqmvzhFPSELcp6sIe2EU3qh7K02DUqUrtjK2mmNnlj2cHnMdLaEtcHro+h7HkpYK1vNkCWojQEoa0FPckJGht3wJWloWN4U8inMhLM9Kj0qI/zia49nB5zFhbG3wayzgxjSzb3MqGb0ErtJQijtUay5tmMZY27Jh728YNSZvbCcVR5nHjf5Y9nB5z+ZjGEhIRJbYXx0pJJCUJYt7l4IGdxosEOpcbLHs4POYrXaDPbHtj2whDoykZ5EJue2PbHtj2x7Y9se2PbHtj2wtYlSXj2cHnMepu8FFzeJhslMVPyfuPNd0+xOsj+f8HQ3WPZwecx6m7wixBVf+m03PyfpQ6hQtRyvJrS+Av6mLhTkyNrIos7H8XQ3WPZwecx6m7G4UsVnOkRixdS1PyfpGUyolIsJW/ZCkkjSBYfNbVn7NUGUI3K4wwrUr/IlWwBTfLY9DdY9nB5zHqbsdVUlso6FZuqrPyfpBJdOSvY8Eney0FFItK6kh7nJZu4mv71BKq12aY7IWWMhVbdIUnynh0N1j2cHnMepuzZVBGZul2QyycpCk/J+kbxEyIF9dFkP6kKlj+5HKfKrmSka2DOJbAnhDa1ClqmiPMZzGg8Ohusezg85j1N2PT3diqRwqLIyQjYfk/ReBKrrLCJFrNQSOZOBdbMMh0mtDQgKiyzRUIQ6p3NujOHAR06DOhusezg85j1N2JKdpa0J8BJUL7EMO4yEj8n7gzJtw9ENoTfJIqWqGkbshri7cnwiYtU1S2IPyAdFE6oPkSjobrHs4POY9TdkMUTDkRQvVE/JGpNud2fk/cOS3wu5FPkYurJ3GolF8aJInkhSklrP6Jp6JJP2dtB2KvEORU79nQ3WPZwecxrVOTKoyvWI24qdLE3lZX5MxbCCKooeUiWmMfSrLeEqZmdEibEIjgJKdwkKsUpF/wCCzJ2uDobrHs4POY9TdkrUlakolaiOOYLEnwYno1q1RDmQlmWBRgISpMrDTGiEkHl7hSbQRMrtX7Pl3/TobrHs4POYzd2HJ7w94e8PeHvB/aMR0k3JUtQMipyLw+VCFNlN9WGykZnsUkMvQyYE8G3E6G6x7ODzmMZsqJ5f80xETI1LeFltNjFeYwSBStzE+heRc6DKGyJh0oYdJ2C6J9SI2FUcrHs4POYoRIqGkdk1mMis7jGbToKaC2ptshtIT2EOW24zAlYzNlcSOwNXEXZYk3QewaVwhBTSUqRpGZNZic6tC7HLJNDx7ODzmLgjadLkxuqpvZxP2icSq3pX4QoqiKuUFZmNhLkrRsP9xrQWSIGN7C+ifspbNav1oJ2pbW9I+hW/hBEzp0NzQFpJPgb2WaqEJqgvalflFkvrd/0ERpt3dCWPZwecxTvJE2pTF2aW1knYh2l5rkdDB1lzJAF6kyJ71+VCIytU4E4Np2h2Mu8w+5aS6buQiXq3I2tTdNBCG+SLzDohwS7S31WHAaTWpMhoUt49nAqkkO57E9j/AKV3d3d3d3d3d37E9iNVTTz+ByP/AFmZmZmZmZmZmZmZmQP/2gAMAwEAAgADAAAAEKwAAAAABziAMAACRjhwhPxwAQBltGB3m2SgAQPM58BZvq5AAQABggzKPmNAAQBQ0mQgcQggAQAUX6GxygFwAQAUFmizVAFQAQAbtFG3OfngAQAU31B53I3gAQAgKILxEU/gAQAOsooFGNlQAQBsBMLKAJFgAS0s4448445wzYgAAAAAAAAAP//EAB8RAAICAwEAAwEAAAAAAAAAAAABETEQIUFRMGGBcf/aAAgBAwEBPxBJMgQIECBAaLCBAopiWSJeEs22QyeOlBihWKmPg3rRxHWJMpjpQZ8E2JaexmS4GbY2nRKCacdKDQNA3LGtFBNFhlNOOlBs/MSz8JePzPSg7GOhMknLrHSg7w4fYtn8y6x0oO8FRPBmhETYh1jpQdjsVHDY1NEa2QltDrHSg7HIghi+xVol0a8HjpQZCIRCNDhRKOjrHSgkkCBAgQwhl0oM36b9N+m/Tfpv036b9JXzf//EACERAAMAAwEAAgIDAAAAAAAAAAABERAhMVFBYXGBIDCx/9oACAECAQE/EHtF/OqpP4N5Utq4l3Z9DGppHcSdw7lQJqTdY4WJOMpqw0kguuDLQujUUq0jvHCxI2mPuJAhr7JpEGhCVC5hBY4WKgmES7O47tKDRJXRBXHCxJdn7InqkXp+yL016a9Erq44WLhiJ9EGl2yD6Maa7jvHCxcM/MRR/BXBHEU/2hqbR3jhYuGLoZatN0R0PTi2aj/GJIxwsXDPQfBK2T0On2JzT5KaoXU8cLFwxTxG7sE+mOXQ5VSag1tpi+McLFccKaafwENVia6E21tbI8OFiYxfhfhfhfhfhfhfg2nMcIR0SdRUKhV4VCoa8KhrwjOF/b//xAAoEAEAAgADCAMBAQEBAAAAAAABABEhMUEQUWFxodHw8YGRsSDBMOH/2gAIAQEAAT8QKeAcQFD/AOz2XtPde0917T3XtPde0917T3XtPde0917T3XtPde0917T3XtPde0917T3XtPZe0917T3XtPde09t7QQbnqaxLnmN5/3Sihnah8zJEblMEIvrU7w4BrA2P8dUfieY3m2sLYwLbZ6n3nqfeep956n3nqfeep956n3nqfeep956n3iG7aJXIY6xhG3BsDjjjKQG4Gv2VwvgALxLmtCKxPAl1QVLMa29cfieY3m2nSlMDWJEpKcFRPue8/9gUUIFjTV/7CQWMTcKe0TtS1hgFxmoLeILgG+BbFcBaXGAtbFuDFmWCkYUd4OJvRvGi9fiLhLYg5VFWHLTNZ7NPZocCuoNNF1j8Q80Ki28NvXH4nmN5tTki0k0FBioaJV6tbz+okW/e94PtwIK8HMIjtEO8RgZUvisqqXVhpYFO3OY7sy+Cys3/JYaxU3BOpfhPM8Z5DhKTxUFLq1xhK0ZAVek4flymYKRwrGm/464/E8xvNoU2diNsosRZuEcA14P8A4qAVqKViHgytahxaUxrafnKJj2QoyoeMW0pkl9CLADgzt6u43EX2vwjM49sWp4Ecis2ZjbTCQBkIoL157GZp/E64/E8xvNipO4lN/wA8pxPnlOJ88oCUcGVOOGMKDgmCvkN3KGIAoAXqVXKK3vQN/dQ3YzNMPiYYql0VjeicJVKm4J/kI8Zlhp+ucY0NYmErl+TgPgnocEqOgU+IwNRwwp4wcgVYHLb1x+J5jebBaN5D6refgc92zNisFlN/CUg2U0pXEiln2DRgGlFQ3ME+cemw4AqsztryiyQIqzxOPLHZRKvoND6jVa1OBv5spI4BHdgxEXURZSNJjs8Bw29cfieY3m0/QqszTHJImZQBN4MmFOo3pxz+NikmYOVynFfRuZ9xdZZ74Couha1ysRIz/Cz7fMswZUHCIpEpMGW0hhx0UdoNI1qyI2uJ4b54x/sx1GsAKOTt64/E8xvNtqIJavXZcHb2PyJGrNVsJihcvAd+EDyjBwJYHeD4mp/vxOMRGGccoWMrtiVyO7sdWiyGfX4YiERMRGkgoDGQ6Qxy2G23fsbeuPxPMbzbb209enr09alHqyBRsQCJY5z0KepQyYFAFAbEuKkVzaT1SOqkKUSyemRzWlWY1t64/E8xvNrjO1Gmr2/iUpOla0sLaEbAAgyf85SlKUpSlIznQHyE77euPxPMbz+eCwN9C3YNYceERXlAsWtZ5nBOhS5gg+YnQyD/AM7OuPxPMbz+fDTzAnjjGFllWqHX5zznmcEdRQRQjfq/RAceMP8A2/5AMLXlpMz70pv8nxAFg6P+RxxnPPr4/wBI0G/wr5OT/wALOuPxPMbz+OCRKAtmKRtylXmZZcGJVDb1qnmcEbnSA0OVESmcUxcCtecoBiUhe/LhMzugFhv4QbITK7J4lSrZGnDHxk9IuepwQ8GsPNZoMU83PxB55RP6864/E8xvP44AhiEpgJh4kGF5O7nKsClplc8zgjUykL3jctlR01c5gDQoUAcC4H5Q2iuWUqAKnLcjSBAoWlgfUb1nNXyOZAR0KXQ7TFcFO5eaPwyjY7H+fOuPxPMbz+PBfaFtuuM5Es0WiOpwj19BeKXa1pPM4IB5VYjfA7Sx+8SivzD8htRWvqK1xKgdI1p8UPnMmK0XAOB8ZnWAm2Gs6c3KChxysU5ZTAT9FVMrr9i5Slto6dn4f5s64/E8xvP48dOitcRshp3bWaByhm1FLkrhQbp5nBLnA3Mrud35Ogws6JcmI3mkcRqXnUwOnie0oE0HLDlo8PqY0iLqjNOMBEbOszgmkUctQGhv/PUIBZ4jif5GS7+frJ+T+LOuPxPMbz+PE1OTfFDM+oOP1RWn6gSrLYAMh33PE4Ibv3IpQLUBm/dBXCGtmboFHnByEW8iJ0lJjkafWEwlH3u5iWqVRTiMN3+yxDRiFF5KsKSrosy8z7/YaDAKep0X+DOuPxPMbz+PCGeCi+UrnW0hUUPaKLxcX6nicE6FFM0Ud276r7hpBaqqxpx/BanhwlubUaq+NR5OLuAOWERvWUu832dZRywA3mQ+mBTjXUtyRtQUR0enSYQwsL7r8/gZ1x+J5jebcWY7u5FwYHjaRXtGtiNFLTotYwoTmA7KOBUy8jqapvKpfMMWp7RwLFAsw7dYD8IOJ8Z7BlnK78E/wi8BoNY8Yl1gYII9YLGv5TEkqKNaWmUIIB1lt2TAhnb9/gZ1x+J5jebUF6EHAfc4D7nEPucB9ygJ4Bja+V63G1HdhXQhwDWpoIkZYidXxX5IxUNoLL4kuy40A49MIa26+yonukTcmDGHAI4qGP1+TA2OBfkdn+DOuPxPMbzaGktq9ZrtPSO09I7T0jtPSO09I7Q0Aeqsfqplx94O0DQJvIPPiX5BaBrwN7M/jzyuHYvgZdgfsHlbtC6DjhzqWbVq2C+Jpzj8DfQKBkV8swxjQOZh+r9fwZ1x+J5jebWgDnkPFdmeIzxGeIzzWBgNLaKPuPkXPPIlXvAcxwfOENUi0pgc5TbDF1WqxCCozvLH7/YprWVxqL1nWthl1xliIgXEDK+r8xbIPgXtOuPxPMbzarFqF6i2VHn2imDEnEAGBceEIqXQR+YUA8qNTA00xvlMMsjXFDJtbFXDDa2RwuDj60F0QU+tcNINDJrBje6ovFlIzJcVDMY9o0QwaieDgJgXH8IRWgNqw2dcfieY3m1OsLDJoiTDYNYkcjIdJhMGTw82YhrEfgYVbi82WHKDF4xbuUKA4wrZvhkrjFaLbsbhSay8cV0YZuBk6yoHemvv1Rmqa29OBzdYhW3iqFzXXSFK94WojxyVxlGA4GPxi3TBTcTSrc1kxFkTWMVroDpygHJKOj8Zk3xe8GNJqqh9beuPxPMbzaBYMo2C6SkUWCPy1ig0CKxcV6Rysg5A3coweir4XIgKormVtylQR6W3MikzWKHg4zhTrU53vjgMuwflpB4rC/oiOYKubCeUJHIqtb4pM1irkHCGGAAKPFeseSApcTxvSKtEgBoXGjb1x+JUyNarGzaxl6qq8p4pPFJ4pPSk8Unik8UnpSeKT0pPFJ4pPFJ4pPFIEiAmSVtQypK1BwY46HU7T2B2nsDtPYHaewO09gdp7A7T2B2nsDtPYHaewO09gdp7A7T2B2nsDtPYHaewO09gdp7A7T2B2nsDtPYHaCL1DtP/2Q==" alt="DVC"></span>
-    <span class="tb-title">Telephone Directory
-      <small>Damodar Valley Corporation · Tubed Coal Mines, Latehar</small></span>
-    <span class="spacer"></span>
-    <span class="status" id="status"></span>
-    <label class="tb-mode">Layout
-      <select id="layoutMode" onchange="setMode(this.value)">
-        <option value="large">Large print · up to 3 pages</option>
-        <option value="compact">Compact · fewest pages</option>
-      </select>
-    </label>
-    <button class="tb-btn tb-manage" onclick="openEditor()">✎ Add / edit contacts</button>
-    <button class="tb-btn tb-pdf" id="pdfBtn" onclick="downloadPdf()">⬇ Save &amp; Download PDF</button>
-    <button class="tb-btn wa-btn" id="waBtn" onclick="sharePdf()"><span data-wa-icon></span>Save &amp; Share on WhatsApp</button>
-    <button class="tb-btn tb-vcf" id="vcfBtn" onclick="downloadVcf()">⬇ Download contacts (.vcf)</button>
-    <button class="tb-btn tb-manage" onclick="resetData()" title="Discard local edits">↺ Reset</button>
+<header class="t-head no-print">
+  <div class="t-head__in">
+    <div>
+      <h1 class="t-head__title">Telephone Directory</h1>
+      <p class="t-head__sub">Damodar Valley Corporation &middot; Tubed Coal Mines, Latehar</p>
+    </div>
+    <span class="t-head__grow"></span>
+    <span class="t-note" id="status"></span>
   </div>
+</header>
 
+<main class="t-wrap">
+
+  <!-- The phone's view of the same data: search, then tap the number to dial. -->
+  <section class="t-card">
+    <div class="t-card__head">
+      <div style="flex:1 1 auto;min-width:0">
+        <h2 class="t-card__title">Find someone</h2>
+        <p class="t-card__hint" id="dirCount"></p>
+      </div>
+    </div>
+    <div class="t-card__body" style="padding-bottom:var(--t-sp-3)">
+      <input class="t-input" id="dirSearch" type="search" autocomplete="off"
+             placeholder="Name, designation or number" oninput="renderCallList()"
+             aria-label="Search contacts">
+    </div>
+    <div class="dir-list" id="callList"></div>
+  </section>
+
+  <section class="t-card">
+    <div class="t-card__head">
+      <div style="flex:1 1 auto;min-width:0">
+        <h2 class="t-card__title">Printable sheet</h2>
+        <p class="t-card__hint">Exactly what the PDF and the WhatsApp copy contain.</p>
+      </div>
+      <label class="t-key"><span>Layout</span>
+        <select id="layoutMode" onchange="setMode(this.value)">
+          <option value="large">Large print</option>
+          <option value="compact">Compact</option>
+        </select>
+      </label>
+    </div>
+    <div class="t-sheet">
   <aside class="drawer no-print" id="drawer" aria-label="Contact editor">
     <div class="drawer-head">
       <div>
@@ -417,6 +456,32 @@
   </aside>
 
   <div id="directoryRoot"></div>
+    </div>
+
+    <details class="t-more no-print">
+      <summary>Manage contacts and other formats</summary>
+      <div class="t-more__body">
+        <div class="dir-extra">
+          <button type="button" class="t-btn" onclick="openEditor()">Add / edit contacts</button>
+          <button type="button" class="t-btn" id="vcfBtn" onclick="downloadVcf()">Download contacts (.vcf)</button>
+          <button type="button" class="t-btn t-btn--danger" onclick="resetData()">Discard local edits</button>
+        </div>
+      </div>
+    </details>
+  </section>
+
+</main>
+
+<div class="t-actions no-print">
+  <div class="t-actions__in">
+    <button type="button" class="t-btn t-btn--wa" id="waBtn" onclick="sharePdf()">
+      <span data-wa-icon></span>Save &amp; share on WhatsApp</button>
+    <button type="button" class="t-btn t-btn--primary t-btn--icon" id="pdfBtn"
+            onclick="downloadPdf()" aria-label="Save and download the PDF"
+            title="Save and download PDF">&#11015;</button>
+  </div>
+</div>
+
   <div id="measure" aria-hidden="true"></div>
 
 <script>
@@ -768,6 +833,7 @@
     save();
     var plan = build();
     renderEditor();
+    renderCallList();
     flash((msg ? msg + ' · ' : '') + totalContacts() + ' contacts · ' +
           plan.pages + ' page' + (plan.pages > 1 ? 's' : '') + ' · ' +
           plan.ncols + ' columns · ' + plan.base + 'px type');
@@ -1072,16 +1138,96 @@
     });
   }
 
+  /* ===================== the call list =====================
+     Reads the same DATA the sheet is built from, so an edit in the drawer
+     shows up in both. A sub-heading inside a section ("Khushmahi Siding") is
+     folded into the person's line rather than dropped. */
+  function renderCallList(){
+    var box = document.getElementById('callList');
+    if (!box) return;
+    var q = (document.getElementById('dirSearch').value || '')
+              .trim().toLowerCase().replace(/\s+/g, ' ');
+    var qDigits = digits(q);
+    var html = '', shown = 0;
+
+    DATA.forEach(function(sec){
+      var sub = '';
+      var rows = '';
+      sec.entries.forEach(function(e){
+        if (e.sub) { sub = e.sub; return; }
+        var phones = e.phones || [];
+        var hay = (e.name + ' ' + (e.role || '') + ' ' + sec.title + ' ' + sub).toLowerCase();
+        var hit = !q ||
+                  hay.indexOf(q) > -1 ||
+                  (qDigits.length >= 3 && phones.some(function(ph){
+                    return digits(ph).indexOf(qDigits) > -1; }));
+        if (!hit) return;
+        shown++;
+        rows +=
+          '<div class="dir-row">' +
+            '<div class="dir-row__who">' +
+              '<div class="dir-row__name">' + esc(e.name) + '</div>' +
+              '<div class="dir-row__role">' +
+                esc([e.role, sub].filter(Boolean).join(' · ')) + '</div>' +
+            '</div>' +
+            '<div class="dir-nums">' +
+              phones.map(function(ph){
+                var d = digits(ph);
+                return '<a class="dir-num" href="tel:' + esc(d) + '">' +
+                       esc(fmtPhone(d)) + '</a>';
+              }).join('') +
+            '</div>' +
+          '</div>';
+      });
+      if (rows) {
+        html += '<div class="dir-group">' + esc(sec.title) +
+                '<em>' + esc(sec.org) + '</em></div>' + rows;
+      }
+    });
+
+    box.innerHTML = html ||
+      '<div class="t-empty">Nobody matches that. Try part of a name, a designation or a number.</div>';
+    var count = document.getElementById('dirCount');
+    if (count) {
+      count.textContent = q
+        ? shown + (shown === 1 ? ' match' : ' matches')
+        : totalContacts() + ' contacts · tap a number to call';
+    }
+  }
+
   /* ===================== boot ===================== */
   function boot(){
     var sel = document.getElementById('layoutMode');
     if (sel) sel.value = MODE;
     var plan = build();
     renderEditor();
+    renderCallList();
     flash(totalContacts() + ' contacts · ' + plan.pages + ' pages · ' +
           plan.ncols + ' columns · ' + plan.base + 'px type');
   }
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(boot);
+  /* The layout engine measures rendered text to pick a type size, so it must
+     not run until the real webfonts are in. document.fonts.ready alone is not
+     enough: it resolves once the fonts requested *so far* are done, and a
+     family is only requested when something is laid out in it. With a cold
+     cache that let the engine measure fallback metrics and settle on 15px
+     where a warm cache gave 15.2px -- the same directory came out of the PDF
+     at two different sizes depending on whether the font happened to be
+     cached. Asking for each face by name first makes the export the same
+     every time. */
+  var FACES = [
+    '400 15px "Inter"', '500 15px "Inter"', '600 15px "Inter"', '700 15px "Inter"',
+    '600 15px "Barlow Condensed"', '700 15px "Barlow Condensed"',
+    '500 15px "IBM Plex Mono"', '600 15px "IBM Plex Mono"'
+  ];
+
+  function fontsSettled(){
+    if (!document.fonts) return Promise.resolve();
+    return Promise.all(FACES.map(function(f){
+      return document.fonts.load(f).catch(function(){});   // a missing face must not block the page
+    })).then(function(){ return document.fonts.ready; });
+  }
+
+  if (document.fonts) fontsSettled().then(boot);
   else window.addEventListener('load', boot);
 </script>
 

@@ -4,229 +4,360 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex,nofollow">
-<title>Administrator — Tubed Reporting</title>
+<title>Administrator &mdash; Tubed Reporting</title>
+<link rel="stylesheet" href="app/ui.css">
 <style>
-  :root{ --navy:#14243d; --navy-mid:#1d3a63; --line:#d7dee7; --ink:#1a2733; --muted:#5d6b7a;
-         --green:#1b7f55; --red:#b42318; --amber:#92400e; }
-  *{ box-sizing:border-box; }
-  body{ margin:0; background:#eef2f7; color:var(--ink); min-height:100vh;
-        font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif; }
+  /* No exported sheet on this page, so everything here is plain design-system
+     markup. Two rules shaped the layout:
 
-  /* ── sign-in card ── */
-  #gate{ min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
-  .card{ width:100%; max-width:430px; background:#fff; border-radius:10px;
-         box-shadow:0 14px 40px rgba(16,32,56,.16); overflow:hidden; }
-  .card .head{ background:var(--navy); color:#fff; padding:22px 26px 18px; }
-  .card .head h1{ margin:0; font-size:19px; }
-  .card .head p{ margin:5px 0 0; font-size:12.5px; color:#a9c0da; }
-  .tabs{ display:flex; border-bottom:1px solid var(--line); }
-  .tabs button{ flex:1; padding:12px; background:#f6f8fb; border:none; font:600 13px inherit;
-                color:var(--muted); cursor:pointer; }
-  .tabs button.on{ background:#fff; color:var(--navy); box-shadow:inset 0 -2px 0 var(--navy); }
-  form{ padding:20px 26px 26px; }
-  label{ display:block; font-size:12px; font-weight:600; color:#51616f; margin:12px 0 5px; }
-  input,select{ width:100%; padding:10px 12px; border:1px solid var(--line); border-radius:6px;
-                font-size:14.5px; font-family:inherit; background:#fbfcfe; }
-  input:focus,select:focus{ outline:none; border-color:var(--navy-mid); background:#fff; }
-  .btn{ padding:11px 16px; background:var(--navy); color:#fff; border:none; border-radius:6px;
-        font:700 14px inherit; cursor:pointer; }
-  .btn:hover:not(:disabled){ background:var(--navy-mid); }
-  .btn:disabled{ opacity:.6; cursor:progress; }
-  .btn-wide{ width:100%; margin-top:18px; }
-  .btn-sm{ padding:6px 11px; font-size:12.5px; border-radius:5px; }
-  .btn-ghost{ background:#eef2f7; color:var(--navy); }
-  .btn-danger{ background:#fdeceb; color:var(--red); }
-  .msg{ margin-top:13px; padding:10px 12px; border-radius:6px; font-size:13px; display:none; }
-  .msg.err{ display:block; background:#fdeceb; color:#9b1c16; border:1px solid #f5c6c3; }
-  .msg.ok{ display:block; background:#e9f6ef; color:#166534; border:1px solid #bbe5cd; }
+     The old console stacked seven equal-weight panels, so the one thing an
+     administrator opens it for — is the subscription alive, and for how long —
+     looked exactly like the roster sync button. It is now a single statement at
+     the top, and the plans only unfold when they are the answer to something.
 
-  /* ── console ── */
-  #console{ display:none; }
-  .topbar{ background:var(--navy); color:#fff; padding:13px 22px; display:flex;
-           align-items:center; gap:14px; flex-wrap:wrap; }
-  .topbar h1{ margin:0; font-size:16px; letter-spacing:.3px; }
-  .topbar .org{ font-size:12.5px; color:#a9c0da; }
-  .topbar .right{ margin-left:auto; display:flex; gap:9px; align-items:center; }
-  .wrap{ max-width:1060px; margin:0 auto; padding:20px 18px 50px; }
-  .panel{ background:#fff; border:1px solid var(--line); border-radius:9px; margin-bottom:18px;
-          overflow:hidden; }
-  .panel > h2{ margin:0; padding:13px 18px; font-size:14px; letter-spacing:.3px;
-               background:#f6f8fb; border-bottom:1px solid var(--line); color:var(--navy); }
-  .panel .body{ padding:16px 18px; }
-  .grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:12px; }
-  .stat{ background:#f8fafc; border:1px solid #e6ecf3; border-radius:7px; padding:12px 14px; }
-  .stat .k{ font-size:11px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); }
-  .stat .v{ font-size:19px; font-weight:700; color:var(--navy); margin-top:3px; }
-  .pill{ display:inline-block; padding:3px 9px; border-radius:11px; font-size:11.5px; font-weight:700; }
-  .pill.ok{ background:#e9f6ef; color:var(--green); }
-  .pill.warn{ background:#fef3c7; color:var(--amber); }
-  .pill.bad{ background:#fdeceb; color:var(--red); }
-  table{ width:100%; border-collapse:collapse; font-size:13.5px; }
-  th,td{ border-bottom:1px solid #eef2f6; padding:9px 10px; text-align:left; vertical-align:middle; }
-  th{ font-size:11.5px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted);
-      background:#fbfcfe; }
-  .feat{ display:inline-block; background:#eef2f7; color:#33455a; border-radius:4px;
-         padding:2px 7px; font-size:11px; margin:1px 3px 1px 0; }
-  .row-actions{ display:flex; gap:6px; flex-wrap:wrap; }
-  .plans{ display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
-  .plan{ border:1px solid var(--line); border-radius:9px; padding:15px; text-align:center;
-         background:#fff; }
-  .plan.best{ border-color:var(--navy); box-shadow:0 4px 14px rgba(20,36,61,.12); }
-  .plan .nm{ font-weight:700; color:var(--navy); font-size:14.5px; }
-  .plan .inr{ font-size:25px; font-weight:800; color:var(--navy); margin:7px 0 1px; }
-  .plan .usd{ font-size:12px; color:var(--muted); }
-  .plan .save{ display:inline-block; margin-top:7px; background:#e9f6ef; color:var(--green);
-               border-radius:10px; padding:2px 9px; font-size:11px; font-weight:700; }
-  .plan button{ width:100%; margin-top:12px; }
-  .inline-form{ display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:11px;
-                align-items:end; }
-  .inline-form label{ margin-top:0; }
-  .checks{ display:flex; flex-wrap:wrap; gap:10px; padding:4px 0; }
-  .checks label{ display:flex; align-items:center; gap:6px; margin:0; font-weight:500;
-                 font-size:13px; color:var(--ink); }
-  .checks input{ width:auto; }
-  .hint{ font-size:12px; color:var(--muted); margin:8px 0 0; line-height:1.55; }
-  @media (max-width:640px){ .wrap{ padding:14px 12px 40px; } th:nth-child(4),td:nth-child(4){ display:none; } }
+     The remaining four panels became sections, because seven full panels on a
+     phone is a scroll with no landmarks. */
+
+  /* ── the sign-in gate ─────────────────────────────────────────────────── */
+  #gate {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    padding: var(--t-sp-4);
+    background:
+      radial-gradient(1100px 520px at 50% -10%, var(--t-navy-700) 0%, transparent 70%),
+      var(--t-navy-900);
+  }
+  .gate-card {
+    width: 100%; max-width: 430px; background: var(--t-surface);
+    border: 1px solid var(--t-line); border-radius: var(--t-r-lg);
+    box-shadow: 0 18px 48px rgba(0,0,0,.3); overflow: hidden;
+  }
+  .gate-head { padding: var(--t-sp-5) var(--t-sp-5) var(--t-sp-4); }
+  .gate-head h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+  .gate-head p  { margin: 6px 0 0; font-size: 13px; color: var(--t-ink-faint); }
+  .gate-tabs { display: flex; border-top: 1px solid var(--t-line-soft);
+               border-bottom: 1px solid var(--t-line); }
+  .gate-tabs button {
+    flex: 1; padding: 13px 10px; min-height: 46px; cursor: pointer;
+    background: var(--t-surface-2); border: 0;
+    font: 650 13px var(--t-font); color: var(--t-ink-faint);
+  }
+  .gate-tabs button[aria-selected="true"] {
+    background: var(--t-surface); color: var(--t-ink);
+    box-shadow: inset 0 -2px 0 var(--t-navy-600);
+  }
+  .gate-form { padding: var(--t-sp-5); display: grid; gap: var(--t-sp-3); }
+
+  .msg { display: none; font-size: 13px; line-height: 1.5; padding: 10px 12px;
+         border-radius: var(--t-r-sm); border: 1px solid transparent; }
+  .msg.err { display: block; background: var(--t-no-bg); color: var(--t-no); border-color: var(--t-no-line); }
+  .msg.ok  { display: block; background: var(--t-ok-bg); color: var(--t-ok); border-color: var(--t-ok-line); }
+
+  /* ── console ──────────────────────────────────────────────────────────── */
+  #console { display: none; }
+
+  .sub-hero { display: flex; flex-wrap: wrap; align-items: center;
+              gap: var(--t-sp-3) var(--t-sp-5); }
+  .sub-hero__state { flex: 1 1 240px; min-width: 0; }
+  .sub-hero__big { font-size: 26px; font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+  .sub-hero__sub { margin: 5px 0 0; font-size: 13px; color: var(--t-ink-faint); line-height: 1.5; }
+  .sub-facts { display: flex; flex-wrap: wrap; gap: var(--t-sp-4) var(--t-sp-5); }
+  .sub-fact b { display: block; font-size: 16px; font-weight: 700; line-height: 1.2; }
+  .sub-fact span { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 700;
+                   letter-spacing: .07em; text-transform: uppercase; color: var(--t-ink-faint); }
+
+  .plans { display: grid; gap: var(--t-sp-3);
+           grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  .plan { border: 1px solid var(--t-line); border-radius: var(--t-r);
+          background: var(--t-surface); padding: var(--t-sp-4); text-align: center;
+          display: flex; flex-direction: column; gap: 3px; }
+  .plan.best { border-color: var(--t-navy-600); box-shadow: inset 0 0 0 1px var(--t-navy-600); }
+  .plan .nm  { font-size: 13px; font-weight: 700; color: var(--t-ink-soft); }
+  .plan .inr { font-size: 25px; font-weight: 800; letter-spacing: -.02em; }
+  .plan .usd { font-size: 11.5px; color: var(--t-ink-faint); }
+  .plan .save { align-self: center; margin-top: 5px; font-size: 10.5px; font-weight: 700;
+                background: var(--t-ok-bg); color: var(--t-ok);
+                border: 1px solid var(--t-ok-line); border-radius: var(--t-r-pill);
+                padding: 2px 9px; }
+  .plan .t-btn { margin-top: auto; padding-top: 12px; }
+  .plan > .t-btn { margin-top: var(--t-sp-3); width: 100%; }
+
+  /* ── sections ─────────────────────────────────────────────────────────── */
+  .sec { display: none; }
+  .sec.on { display: block; }
+
+  /* min-width, so a narrow screen scrolls the table instead of squeezing the
+     columns until the row actions are clipped off the edge. */
+  .tbl-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .tbl { width: 100%; min-width: 660px; border-collapse: collapse; font-size: 13.5px; }
+  .tbl th, .tbl td { border-bottom: 1px solid var(--t-line-soft);
+                     padding: 11px 14px; text-align: left; vertical-align: middle; }
+  .tbl th { font-size: 10.5px; font-weight: 700; letter-spacing: .07em;
+            text-transform: uppercase; color: var(--t-ink-faint);
+            background: var(--t-surface-2); white-space: nowrap; }
+  .tbl tr:last-child td { border-bottom: 0; }
+  .tbl .who b { font-weight: 650; }
+  .tbl .quiet { color: var(--t-ink-faint); font-size: 12px; }
+  .row-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+  .feat { display: inline-block; background: var(--t-surface-2); color: var(--t-ink-soft);
+          border: 1px solid var(--t-line); border-radius: 4px;
+          padding: 2px 7px; font-size: 11px; margin: 1px 3px 1px 0; }
+
+  /* ── a dialog, in place of prompt() and alert() ───────────────────────── */
+  .dlg::backdrop { background: rgba(7, 26, 47, .55); }
+  .dlg {
+    border: 1px solid var(--t-line); border-radius: var(--t-r-lg); padding: 0;
+    width: min(420px, calc(100vw - 32px));
+    background: var(--t-surface); color: var(--t-ink); box-shadow: var(--t-shadow-2);
+  }
+  .dlg h3 { margin: 0; padding: var(--t-sp-4); font-size: 15px; font-weight: 700;
+            border-bottom: 1px solid var(--t-line-soft); background: var(--t-surface-2); }
+  .dlg__body { padding: var(--t-sp-4); display: grid; gap: var(--t-sp-3); }
+  .dlg__foot { padding: var(--t-sp-3) var(--t-sp-4);
+               border-top: 1px solid var(--t-line-soft);
+               display: flex; gap: var(--t-sp-2); justify-content: flex-end; }
+
+  .checks { display: grid; gap: var(--t-sp-2); }
+  .checks label { display: flex; align-items: center; gap: 9px; min-height: 36px;
+                  font-size: 13.5px; cursor: pointer; }
+  .checks input { width: 19px; height: 19px; margin: 0; flex: none;
+                  accent-color: var(--t-navy-600); }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+    z-index: 90; max-width: calc(100vw - 32px);
+    background: var(--t-navy-900); color: #fff;
+    font-size: 13.5px; font-weight: 600; line-height: 1.4;
+    padding: 11px 16px; border-radius: var(--t-r); box-shadow: var(--t-shadow-2);
+  }
 </style>
 </head>
-<body>
+<body class="t-app">
 
 <!-- ───────── sign in / create organisation ───────── -->
 <div id="gate">
-  <div class="card">
-    <div class="head">
+  <div class="gate-card">
+    <div class="gate-head">
       <h1>Administrator console</h1>
-      <p>Organisation account — billing and employee access</p>
-    </div>
-    <div class="tabs">
-      <button type="button" id="tabSignin" class="on">Sign in</button>
-      <button type="button" id="tabCreate">Create organisation</button>
+      <p>Billing, employee accounts and saved reports.</p>
     </div>
 
-    <form id="signinForm">
-      <label for="sOrg">Organisation code</label>
-      <input id="sOrg" autocapitalize="none" required placeholder="tubed-coal-mines">
-      <label for="sUser">Admin username</label>
-      <input id="sUser" autocapitalize="none" autocomplete="username" required>
-      <label for="sPass">Password</label>
-      <input id="sPass" type="password" autocomplete="current-password" required>
-      <button class="btn btn-wide" type="submit" id="sBtn">Sign in</button>
-      <div class="msg" id="sMsg"></div>
+    <div class="gate-tabs" role="tablist">
+      <button type="button" id="tabSignin" role="tab" aria-selected="true">Sign in</button>
+      <button type="button" id="tabCreate" role="tab" aria-selected="false">Create organisation</button>
+    </div>
+
+    <form id="signinForm" class="gate-form">
+      <div class="t-field">
+        <label class="t-label" for="sOrg">Organisation code</label>
+        <input class="t-input" id="sOrg" autocapitalize="none" autocorrect="off"
+               spellcheck="false" required placeholder="tubed-coal-mines">
+      </div>
+      <div class="t-field">
+        <label class="t-label" for="sUser">Admin username</label>
+        <input class="t-input" id="sUser" autocapitalize="none" autocomplete="username" required>
+      </div>
+      <div class="t-field">
+        <label class="t-label" for="sPass">Password</label>
+        <input class="t-input" id="sPass" type="password" autocomplete="current-password" required>
+      </div>
+      <button class="t-btn t-btn--primary t-btn--block" type="submit" id="sBtn">Sign in</button>
+      <div class="msg" id="sMsg" role="status" aria-live="polite"></div>
     </form>
 
-    <form id="createForm" style="display:none">
-      <label for="cName">Organisation name</label>
-      <input id="cName" required placeholder="Tubed Coal Mines">
-      <label for="cCode">Organisation code <span style="font-weight:400;color:#8793a1">(employees type this to sign in)</span></label>
-      <input id="cCode" required autocapitalize="none" placeholder="tubed-coal-mines">
-      <label for="cUser">Your admin username</label>
-      <input id="cUser" required autocapitalize="none" autocomplete="username">
-      <label for="cPass">Password <span style="font-weight:400;color:#8793a1">(8+ characters)</span></label>
-      <input id="cPass" type="password" required autocomplete="new-password">
-      <button class="btn btn-wide" type="submit" id="cBtn">Create organisation</button>
-      <div class="msg" id="cMsg"></div>
+    <form id="createForm" class="gate-form" style="display:none">
+      <div class="t-field">
+        <label class="t-label" for="cName">Organisation name</label>
+        <input class="t-input" id="cName" required placeholder="Tubed Coal Mines">
+      </div>
+      <div class="t-field">
+        <label class="t-label" for="cCode">Organisation code</label>
+        <input class="t-input" id="cCode" required autocapitalize="none" autocorrect="off"
+               spellcheck="false" placeholder="tubed-coal-mines">
+        <p class="t-note">Employees type this to sign in.</p>
+      </div>
+      <div class="t-field">
+        <label class="t-label" for="cUser">Your admin username</label>
+        <input class="t-input" id="cUser" required autocapitalize="none" autocomplete="username">
+      </div>
+      <div class="t-field">
+        <label class="t-label" for="cPass">Password</label>
+        <input class="t-input" id="cPass" type="password" required autocomplete="new-password">
+        <p class="t-note">At least 8 characters.</p>
+      </div>
+      <button class="t-btn t-btn--primary t-btn--block" type="submit" id="cBtn">Create organisation</button>
+      <div class="msg" id="cMsg" role="status" aria-live="polite"></div>
     </form>
   </div>
 </div>
 
 <!-- ───────── the console ───────── -->
 <div id="console">
-  <div class="topbar">
-    <h1>Administrator console</h1>
-    <span class="org" id="orgLine"></span>
-    <span class="right">
-      <a href="index.html" style="color:#93c5fd;font-size:13px;text-decoration:none">Reports</a>
-      <button class="btn btn-sm btn-ghost" id="signOut">Sign out</button>
-    </span>
-  </div>
-
-  <div class="wrap">
-    <div class="panel">
-      <h2>Subscription</h2>
-      <div class="body">
-        <div class="grid" id="subStats"></div>
-        <p class="hint" id="subHint"></p>
+  <header class="t-head">
+    <div class="t-head__in">
+      <div>
+        <h1 class="t-head__title">Administrator console</h1>
+        <p class="t-head__sub" id="orgLine"></p>
       </div>
+      <span class="t-head__grow"></span>
+      <a class="t-btn t-btn--sm t-btn--ghost" href="index.html">Reports</a>
+      <button class="t-btn t-btn--sm t-btn--ghost" id="signOut">Sign out</button>
     </div>
+  </header>
 
-    <div class="panel">
-      <h2>Plans</h2>
-      <div class="body">
-        <div class="plans" id="plans"></div>
-        <p class="hint" id="payHint">Payment is taken in INR through Razorpay. Paying before the
-          current period ends adds the new days on top — nothing is lost.</p>
-        <div class="msg" id="payMsg"></div>
-      </div>
-    </div>
+  <main class="t-wrap">
 
-    <div class="panel">
-      <h2>Add an employee</h2>
-      <div class="body">
-        <form id="addForm">
-          <div class="inline-form">
-            <div><label for="aUser">Username</label><input id="aUser" required autocapitalize="none"></div>
-            <div><label for="aPass">Password</label><input id="aPass" required></div>
-            <div><label for="aName">Full name</label><input id="aName" placeholder="optional"></div>
-            <div><button class="btn" type="submit" id="aBtn">Add employee</button></div>
+    <!-- The one question this console exists to answer. -->
+    <section class="t-card">
+      <div class="t-card__body">
+        <div class="sub-hero">
+          <div class="sub-hero__state">
+            <div id="subBadge"></div>
+            <div class="sub-hero__big" id="subBig">&mdash;</div>
+            <p class="sub-hero__sub" id="subHint"></p>
           </div>
-          <label style="margin-top:14px">Reports this employee may open</label>
-          <div class="checks" id="featureChecks"></div>
-          <div class="msg" id="aMsg"></div>
-        </form>
-        <p class="hint">The employee signs in at the main site with the organisation code,
-          this username and this password.</p>
-      </div>
-    </div>
-
-    <div class="panel">
-      <h2>Employees</h2>
-      <div class="body" style="padding:0">
-        <table>
-          <thead><tr><th>User</th><th>Role</th><th>Reports</th><th>Last sign-in</th><th></th></tr></thead>
-          <tbody id="userRows"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="panel">
-      <h2>Saved reports</h2>
-      <div class="body">
-        <div class="stats" id="recStats"></div>
-        <p class="hint" id="recHint">Every shift's attendance, manpower and shift report is
-          stored when it is saved or exported, with the name of whoever entered it.</p>
-        <table style="margin-top:10px">
-          <thead><tr><th>Report</th><th>Date</th><th>Shift / crew</th><th>Saved by</th><th>When</th></tr></thead>
-          <tbody id="recRows"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="panel">
-      <h2>Duty roster in the database</h2>
-      <div class="body">
-        <p class="hint" id="rosterHint">The roster lives in
-          <code>frontend/roster-config.js</code>. Copying it here lets attendance and
-          manpower rows point at a person, which is what per-person reporting needs.
-          Run this again after a roster change — matching people are updated, not duplicated.</p>
-        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
-          <button class="btn" id="syncBtn">Sync roster to database</button>
-          <span id="rosterCount" class="hint" style="margin:0"></span>
+          <div class="sub-facts" id="subFacts"></div>
         </div>
-        <p class="msg" id="rosterMsg"></p>
       </div>
-    </div>
+      <details class="t-more" id="plansBox">
+        <summary id="plansSummary">Renew or change the plan</summary>
+        <div class="t-more__body">
+          <div class="plans" id="plans"></div>
+          <p class="t-note" style="margin-top:var(--t-sp-3)">Payment is taken in INR through
+            Razorpay. Paying before the current period ends adds the new days on top
+            &mdash; nothing is lost.</p>
+          <div class="msg" id="payMsg" style="margin-top:var(--t-sp-3)" role="status" aria-live="polite"></div>
+        </div>
+      </details>
+    </section>
 
-    <div class="panel">
-      <h2>Payment history</h2>
-      <div class="body" style="padding:0">
-        <table>
-          <thead><tr><th>Plan</th><th>Period</th><th>Amount</th><th>Order</th><th>Paid</th></tr></thead>
-          <tbody id="payRows"></tbody>
-        </table>
+    <nav class="t-tabs" role="tablist" aria-label="Console section" id="secTabs"
+         style="margin-bottom:var(--t-sp-4)">
+      <button type="button" class="t-tab" role="tab" aria-selected="true" data-sec="people">
+        <b>People</b><span id="tabPeopleSub">Accounts and access</span></button>
+      <button type="button" class="t-tab" role="tab" aria-selected="false" data-sec="reports">
+        <b>Saved reports</b><span id="tabReportsSub">What has been filed</span></button>
+      <button type="button" class="t-tab" role="tab" aria-selected="false" data-sec="roster">
+        <b>Roster</b><span id="tabRosterSub">People in the database</span></button>
+      <button type="button" class="t-tab" role="tab" aria-selected="false" data-sec="billing">
+        <b>Payments</b><span id="tabBillingSub">Receipts</span></button>
+    </nav>
+
+    <!-- people -->
+    <section class="sec on" data-sec="people">
+      <div class="t-card">
+        <div class="t-card__head">
+          <div>
+            <h2 class="t-card__title">Employees</h2>
+            <p class="t-card__hint">Who can sign in, and which reports they may open.</p>
+          </div>
+        </div>
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr><th>User</th><th>Role</th><th>Reports</th><th>Last sign-in</th><th></th></tr></thead>
+            <tbody id="userRows"></tbody>
+          </table>
+        </div>
+        <details class="t-more">
+          <summary>Add an employee</summary>
+          <div class="t-more__body">
+            <form id="addForm">
+              <div class="t-grid t-grid--3">
+                <div class="t-field">
+                  <label class="t-label" for="aUser">Username</label>
+                  <input class="t-input" id="aUser" required autocapitalize="none"
+                         autocorrect="off" spellcheck="false">
+                </div>
+                <div class="t-field">
+                  <label class="t-label" for="aPass">Password</label>
+                  <input class="t-input" id="aPass" required>
+                </div>
+                <div class="t-field">
+                  <label class="t-label" for="aName">Full name</label>
+                  <input class="t-input" id="aName" placeholder="optional">
+                </div>
+              </div>
+              <p class="t-label" style="margin:var(--t-sp-4) 0 var(--t-sp-2)">Reports this employee may open</p>
+              <div class="checks" id="featureChecks"></div>
+              <button class="t-btn t-btn--primary" type="submit" id="aBtn"
+                      style="margin-top:var(--t-sp-4)">Add employee</button>
+              <div class="msg" id="aMsg" style="margin-top:var(--t-sp-3)" role="status" aria-live="polite"></div>
+            </form>
+            <p class="t-note" style="margin-top:var(--t-sp-3)">They sign in at the main site with
+              the organisation code, this username and this password.</p>
+          </div>
+        </details>
       </div>
-    </div>
-  </div>
+    </section>
+
+    <!-- saved reports -->
+    <section class="sec" data-sec="reports">
+      <div class="t-stats" id="recStats" style="margin-bottom:var(--t-sp-4)"></div>
+      <div class="t-card">
+        <div class="t-card__head">
+          <div>
+            <h2 class="t-card__title">Saved reports</h2>
+            <p class="t-card__hint">Stored whenever a report is saved or exported, with whoever entered it.</p>
+          </div>
+        </div>
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr><th>Report</th><th>Date</th><th>Shift / crew</th><th>Saved by</th><th>When</th></tr></thead>
+            <tbody id="recRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- roster -->
+    <section class="sec" data-sec="roster">
+      <div class="t-card">
+        <div class="t-card__head">
+          <div>
+            <h2 class="t-card__title">Duty roster in the database</h2>
+            <p class="t-card__hint" id="rosterCount"></p>
+          </div>
+        </div>
+        <div class="t-card__body">
+          <p class="t-note">The roster lives in <code>frontend/roster-config.js</code>. Copying it
+            here lets attendance and manpower rows point at a person, which is what per-person
+            reporting needs. Run it again after a roster change &mdash; matching people are
+            updated, not duplicated.</p>
+          <button class="t-btn t-btn--primary" id="syncBtn"
+                  style="margin-top:var(--t-sp-4)">Sync roster to database</button>
+          <div class="msg" id="rosterMsg" style="margin-top:var(--t-sp-3)" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- payments -->
+    <section class="sec" data-sec="billing">
+      <div class="t-card">
+        <div class="t-card__head">
+          <div><h2 class="t-card__title">Payment history</h2></div>
+        </div>
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr><th>Plan</th><th>Period</th><th>Amount</th><th>Order</th><th>Paid</th></tr></thead>
+            <tbody id="payRows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
 </div>
+
+<dialog class="dlg" id="dlg">
+  <form method="dialog">
+    <h3 id="dlgTitle"></h3>
+    <div class="dlg__body" id="dlgBody"></div>
+    <div class="dlg__foot">
+      <button class="t-btn" value="cancel" type="submit">Cancel</button>
+      <button class="t-btn t-btn--primary" id="dlgOk" value="ok" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
 
 <script src="app/session.js" data-guard="off"></script>
 <script type="module">
@@ -236,24 +367,64 @@ const $ = (id) => document.getElementById(id);
 const esc = App.esc;
 let FEATURES = [];
 
+/* ───────── small UI helpers ─────────
+   The console used to answer with prompt(), alert() and confirm(). Those are
+   browser chrome, they look nothing like the product, and on a phone a comma
+   separated list typed into a prompt is close to unusable. */
+
+function toast(text) {
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.setAttribute("role", "status");
+  el.textContent = text;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}
+
+/* Resolves with the dialog's own form values, or null if it was dismissed. */
+function ask({ title, body, ok = "Save", read }) {
+  const dlg = $("dlg");
+  $("dlgTitle").textContent = title;
+  $("dlgBody").innerHTML = body;
+  $("dlgOk").textContent = ok;
+  return new Promise((resolve) => {
+    dlg.addEventListener("close", function handler() {
+      dlg.removeEventListener("close", handler);
+      resolve(dlg.returnValue === "ok" ? read($("dlgBody")) : null);
+    });
+    dlg.showModal();
+    const first = $("dlgBody").querySelector("input, select, textarea");
+    if (first) first.focus();
+  });
+}
+
+function confirmAsk(title, message, ok) {
+  return ask({
+    title,
+    body: '<p class="t-note" style="font-size:13.5px;color:var(--t-ink)">' + esc(message) + "</p>",
+    ok,
+    read: () => true,
+  });
+}
+
+function say(el, text, kind) { el.textContent = text; el.className = "msg " + (kind || "err"); }
+
 /* ───────── sign in ───────── */
 function showTab(which) {
-  $("tabSignin").classList.toggle("on", which === "signin");
-  $("tabCreate").classList.toggle("on", which === "create");
+  $("tabSignin").setAttribute("aria-selected", String(which === "signin"));
+  $("tabCreate").setAttribute("aria-selected", String(which === "create"));
   $("signinForm").style.display = which === "signin" ? "" : "none";
   $("createForm").style.display = which === "create" ? "" : "none";
 }
 $("tabSignin").onclick = () => showTab("signin");
 $("tabCreate").onclick = () => showTab("create");
 
-function say(el, text, kind) { el.textContent = text; el.className = "msg " + (kind || "err"); }
-
 $("signinForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const btn = $("sBtn"); btn.disabled = true; btn.textContent = "Signing in…";
   App.login($("sOrg").value.trim(), $("sUser").value.trim(), $("sPass").value)
     .then((s) => {
-      if (s.user.role !== "admin") {
+      if (s.user.role !== "admin" && s.user.role !== "superadmin") {
         App.Session.clear();
         throw new Error("That account is not an administrator. Use the main site to sign in.");
       }
@@ -276,10 +447,23 @@ $("createForm").addEventListener("submit", (e) => {
 
 $("signOut").onclick = () => App.logout("admin.html");
 
+/* ───────── sections ───────── */
+$("secTabs").addEventListener("click", (e) => {
+  const tab = e.target.closest("[data-sec]");
+  if (!tab) return;
+  document.querySelectorAll("#secTabs [data-sec]").forEach((t) =>
+    t.setAttribute("aria-selected", String(t === tab)));
+  document.querySelectorAll("section.sec").forEach((s) =>
+    s.classList.toggle("on", s.dataset.sec === tab.dataset.sec));
+});
+
 /* ───────── console ───────── */
 function boot() {
   const s = App.Session.get();
-  if (!s || !s.token || s.user.role !== "admin") { $("gate").style.display = "flex"; return; }
+  if (!s || !s.token || (s.user.role !== "admin" && s.user.role !== "superadmin")) {
+    $("gate").style.display = "flex";
+    return;
+  }
   $("gate").style.display = "none";
   $("console").style.display = "block";
   $("orgLine").textContent = s.organisation.name + " · code: " + s.organisation.code;
@@ -303,25 +487,39 @@ function refresh() {
 }
 
 function renderAccess(access, counts) {
-  const when = access.expires_at ? new Date(access.expires_at).toLocaleDateString() : "—";
-  const pill = access.active
-    ? (access.reason === "trial"
-        ? '<span class="pill warn">Free trial</span>'
-        : '<span class="pill ok">Active</span>')
-    : '<span class="pill bad">Expired</span>';
-  $("subStats").innerHTML =
-    stat("Status", pill) +
-    stat("Plan", esc(access.plan_code || (access.reason === "trial" ? "Trial" : "None"))) +
-    stat(access.active ? "Renews / ends" : "Ended", esc(when)) +
-    stat("Days left", access.days_left) +
-    stat("Employees", counts.employees) +
-    stat("Active accounts", counts.active);
+  const when = access.expires_at
+    ? new Date(access.expires_at).toLocaleDateString(undefined,
+        { day: "2-digit", month: "short", year: "numeric" })
+    : "—";
+  const trial = access.reason === "trial";
+
+  $("subBadge").innerHTML = access.active
+    ? (trial ? '<span class="t-badge t-badge--warn"><span class="t-dot"></span>Free trial</span>'
+             : '<span class="t-badge t-badge--ok"><span class="t-dot"></span>Active</span>')
+    : '<span class="t-badge t-badge--no"><span class="t-dot"></span>Expired</span>';
+
+  $("subBig").textContent = access.active
+    ? access.days_left + (access.days_left === 1 ? " day left" : " days left")
+    : "Subscription ended";
+
   $("subHint").textContent = access.active
-    ? "Employees can sign in and use the reports you have granted them."
-    : "Employees cannot open any report until the subscription is renewed.";
+    ? (trial ? "Everything works until " + when + ". Subscribe before then to keep it."
+             : "Employees can open the reports you have granted them. Renews " + when + ".")
+    : "Nobody can open a report until the subscription is renewed.";
+
+  $("subFacts").innerHTML =
+    fact(esc(access.plan_code || (trial ? "Trial" : "None")), "Plan") +
+    fact(esc(when), access.active ? "Until" : "Ended") +
+    fact(counts.employees, "Employees") +
+    fact(counts.active, "Active accounts");
+
+  /* Open the plans by default exactly when they are the answer to something. */
+  const box = $("plansBox");
+  box.open = !access.active || (trial && access.days_left <= 7);
+  $("plansSummary").textContent = access.active ? "Renew or change the plan" : "Choose a plan";
 }
 
-const stat = (k, v) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`;
+const fact = (v, k) => `<div class="sub-fact"><b>${v}</b><span>${k}</span></div>`;
 
 /* ── saved reports ─────────────────────────────────────────────────────────── */
 
@@ -332,34 +530,38 @@ const KIND_LABEL = {
   shift_production: "Shift Production"
 };
 
+const emptyRow = (cols, text) =>
+  `<tr><td colspan="${cols}"><div class="t-empty">${esc(text)}</div></td></tr>`;
+
 function loadRecords() {
   App.api("/api/reports?limit=25").then((d) => {
     const rows = d.reports || [];
     const counts = {};
     rows.forEach((r) => { counts[r.kind] = (counts[r.kind] || 0) + 1; });
+    const late = rows.filter((r) => r.is_late).length;
+
     $("recStats").innerHTML =
-      stat("Records shown", rows.length) +
-      Object.keys(KIND_LABEL).map((k) => stat(KIND_LABEL[k], counts[k] || 0)).join("") +
-      stat("Entered late", rows.filter((r) => r.is_late).length);
+      Object.keys(KIND_LABEL).map((k) =>
+        `<div class="t-stat"><b>${counts[k] || 0}</b><span>${KIND_LABEL[k]}</span></div>`).join("") +
+      `<div class="t-stat${late ? " t-stat--no" : ""}"><b>${late}</b><span>Entered late</span></div>`;
+    $("tabReportsSub").textContent = rows.length
+      ? rows.length + " most recent" : "Nothing filed yet";
 
     if (!rows.length) {
-      $("recRows").innerHTML =
-        '<tr><td colspan="5" class="hint" style="padding:14px">' +
-        'Nothing stored yet. A record appears here as soon as someone saves or ' +
-        'exports a report.</td></tr>';
+      $("recRows").innerHTML = emptyRow(5,
+        "Nothing stored yet. A record appears here as soon as someone saves or exports a report.");
       return;
     }
     $("recRows").innerHTML = rows.map((r) => `
       <tr>
         <td>${esc(KIND_LABEL[r.kind] || r.kind)}</td>
-        <td>${esc(r.report_date)}${r.is_late ? ' <span class="pill warn">late</span>' : ""}</td>
+        <td>${esc(r.report_date)}${r.is_late ? ' <span class="t-badge t-badge--warn">late</span>' : ""}</td>
         <td>${esc(r.shift || r.crew || "—")}</td>
         <td>${esc(r.saved_by_name || r.saved_by || "—")}</td>
-        <td>${esc(new Date(r.updated_at).toLocaleString())} <span class="hint">v${r.version}</span></td>
+        <td class="quiet">${esc(new Date(r.updated_at).toLocaleString())} · v${r.version}</td>
       </tr>`).join("");
   }).catch((err) => {
-    $("recRows").innerHTML = '<tr><td colspan="5" class="hint" style="padding:14px">' +
-      esc(err.message) + '</td></tr>';
+    $("recRows").innerHTML = emptyRow(5, err.message);
   });
 }
 
@@ -369,8 +571,9 @@ function loadRosterCount() {
   App.api("/api/persons").then((d) => {
     const n = (d.persons || []).length;
     $("rosterCount").textContent = n
-      ? n + " people in the database"
-      : "no people copied across yet";
+      ? n + " people copied into the database"
+      : "Nobody has been copied across yet.";
+    $("tabRosterSub").textContent = n ? n + " people" : "Not synced yet";
   }).catch(() => { $("rosterCount").textContent = ""; });
 }
 
@@ -413,6 +616,7 @@ $("syncBtn").onclick = () => {
   btn.disabled = true;
   btn.textContent = "Reading the roster…";
   say($("rosterMsg"), "");
+  $("rosterMsg").className = "msg";
   loadRosterScripts()
     .then(() => {
       const people = rosterPeople();
@@ -435,9 +639,9 @@ function loadPlans() {
       <div class="plan ${p.savings_pct >= 20 ? "best" : ""}">
         <div class="nm">${esc(p.name)}</div>
         <div class="inr">₹${p.inr.toLocaleString("en-IN")}</div>
-        <div class="usd">$${p.usd} · ₹${p.per_month_inr.toLocaleString("en-IN")}/month · ${p.days} days</div>
+        <div class="usd">₹${p.per_month_inr.toLocaleString("en-IN")}/month · ${p.days} days</div>
         ${p.savings_pct ? `<div class="save">Save ${p.savings_pct}%</div>` : ""}
-        <button class="btn btn-sm" data-plan="${esc(p.code)}">Pay ₹${p.inr.toLocaleString("en-IN")}</button>
+        <button class="t-btn t-btn--primary t-btn--sm" data-plan="${esc(p.code)}">Pay ₹${p.inr.toLocaleString("en-IN")}</button>
       </div>`).join("");
     $("plans").querySelectorAll("button[data-plan]").forEach((b) => {
       b.onclick = () => startPayment(b.dataset.plan, b);
@@ -462,7 +666,7 @@ function startPayment(planCode, btn) {
     name: s.organisation.name,
     description: "Tubed Reporting — " + planCode + " subscription",
     prefill: { name: s.user.full_name || s.user.username, email: s.user.email || "" },
-    theme: { color: "#14243d" },
+    theme: { color: "#0b3c68" },
   }).then(() => {
     say($("payMsg"), "Payment received — your subscription has been extended.", "ok");
     refresh();
@@ -476,9 +680,16 @@ function startPayment(planCode, btn) {
 }
 
 /* ───────── employees ───────── */
+function featureBoxes(selected) {
+  const on = selected || [];
+  return '<div class="checks">' + FEATURES.map((f) =>
+    `<label><input type="checkbox" value="${esc(f.key)}"${on.includes(f.key) ? " checked" : ""}>
+       ${esc(f.label)}</label>`).join("") + "</div>";
+}
+
 function renderFeatureChecks() {
-  $("featureChecks").innerHTML = FEATURES.map((f) => `
-    <label><input type="checkbox" value="${esc(f.key)}" checked> ${esc(f.label)}</label>`).join("");
+  $("featureChecks").innerHTML = FEATURES.map((f) =>
+    `<label><input type="checkbox" value="${esc(f.key)}" checked> ${esc(f.label)}</label>`).join("");
 }
 
 $("addForm").addEventListener("submit", (e) => {
@@ -502,71 +713,105 @@ $("addForm").addEventListener("submit", (e) => {
 });
 
 function renderUsers(users) {
+  $("tabPeopleSub").textContent =
+    users.length + (users.length === 1 ? " account" : " accounts");
+
+  if (!users.length) {
+    $("userRows").innerHTML = emptyRow(5, "No accounts yet. Add one below.");
+    return;
+  }
+
   $("userRows").innerHTML = users.map((u) => {
     const feats = (u.features || []).map((f) => {
       const hit = FEATURES.find((x) => x.key === f);
       return `<span class="feat">${esc(hit ? hit.label : f)}</span>`;
-    }).join("") || '<span style="color:#8793a1">none</span>';
+    }).join("") || '<span class="quiet">none</span>';
     const last = u.last_login_at ? new Date(u.last_login_at).toLocaleString() : "never";
-    const admin = u.role === "admin";
+    const admin = u.role === "admin" || u.role === "superadmin";
     return `<tr>
-      <td><b>${esc(u.username)}</b>${u.full_name ? "<br><span style='color:#5d6b7a;font-size:12px'>" + esc(u.full_name) + "</span>" : ""}
-          ${u.is_active ? "" : '<br><span class="pill bad">disabled</span>'}</td>
-      <td>${admin ? '<span class="pill ok">admin</span>' : "employee"}</td>
-      <td>${admin ? '<span style="color:#5d6b7a">all + billing</span>' : feats}</td>
-      <td style="color:#5d6b7a;font-size:12px">${esc(last)}</td>
+      <td class="who"><b>${esc(u.username)}</b>
+          ${u.full_name ? '<div class="quiet">' + esc(u.full_name) + "</div>" : ""}
+          ${u.is_active ? "" : '<span class="t-badge t-badge--no">disabled</span>'}</td>
+      <td>${admin ? '<span class="t-badge t-badge--ok">' + esc(u.role) + "</span>" : "employee"}</td>
+      <td>${admin ? '<span class="quiet">all + billing</span>' : feats}</td>
+      <td class="quiet">${esc(last)}</td>
       <td><div class="row-actions">
-        ${admin ? "" : `<button class="btn btn-sm btn-ghost" data-edit="${u.id}">Access</button>`}
-        <button class="btn btn-sm btn-ghost" data-pass="${u.id}">Password</button>
-        ${admin ? "" : `<button class="btn btn-sm ${u.is_active ? "btn-ghost" : "btn-ghost"}" data-toggle="${u.id}" data-active="${u.is_active}">${u.is_active ? "Disable" : "Enable"}</button>
-                        <button class="btn btn-sm btn-danger" data-del="${u.id}" data-name="${esc(u.username)}">Remove</button>`}
+        ${admin ? "" : `<button class="t-btn t-btn--sm" data-edit="${u.id}">Access</button>`}
+        <button class="t-btn t-btn--sm" data-pass="${u.id}">Password</button>
+        ${admin ? "" : `<button class="t-btn t-btn--sm" data-toggle="${u.id}" data-active="${u.is_active}">${u.is_active ? "Disable" : "Enable"}</button>
+                        <button class="t-btn t-btn--sm t-btn--danger" data-del="${u.id}" data-name="${esc(u.username)}">Remove</button>`}
       </div></td></tr>`;
   }).join("");
 
   $("userRows").querySelectorAll("[data-edit]").forEach((b) => {
     b.onclick = () => {
       const u = users.find((x) => x.id === b.dataset.edit);
-      const keys = FEATURES.map((f) => f.key);
-      const answer = prompt(
-        "Reports " + u.username + " may open — comma separated.\nAvailable: " + keys.join(", "),
-        (u.features || []).join(","));
-      if (answer === null) return;
-      const picked = answer.split(",").map((s) => s.trim()).filter((s) => keys.includes(s));
-      App.api("/api/admin/employees/" + u.id, { method: "PATCH", body: { features: picked } })
-        .then(refresh).catch((err) => alert(err.message));
+      ask({
+        title: "Reports " + u.username + " may open",
+        body: featureBoxes(u.features || []),
+        read: (box) => [...box.querySelectorAll("input:checked")].map((i) => i.value),
+      }).then((picked) => {
+        if (picked === null) return;
+        App.api("/api/admin/employees/" + u.id, { method: "PATCH", body: { features: picked } })
+          .then(() => { toast("Access updated."); refresh(); })
+          .catch((err) => toast(err.message));
+      });
     };
   });
+
   $("userRows").querySelectorAll("[data-pass]").forEach((b) => {
     b.onclick = () => {
-      const pw = prompt("New password (at least 8 characters):");
-      if (!pw) return;
-      App.api("/api/admin/employees/" + b.dataset.pass + "/password",
-              { method: "POST", body: { password: pw } })
-        .then(() => alert("Password updated.")).catch((err) => alert(err.message));
+      const u = users.find((x) => x.id === b.dataset.pass);
+      ask({
+        title: "New password for " + u.username,
+        body: '<div class="t-field"><label class="t-label" for="dlgPw">Password</label>' +
+              '<input class="t-input" id="dlgPw" type="text" autocomplete="new-password" ' +
+              'minlength="8" required></div>' +
+              '<p class="t-note">At least 8 characters. Read it out to them, then change it ' +
+              'again if it was overheard.</p>',
+        ok: "Set password",
+        read: (box) => box.querySelector("#dlgPw").value,
+      }).then((pw) => {
+        if (pw === null) return;
+        if (!pw || pw.length < 8) { toast("Password must be at least 8 characters."); return; }
+        App.api("/api/admin/employees/" + u.id + "/password",
+                { method: "POST", body: { password: pw } })
+          .then(() => toast("Password updated."))
+          .catch((err) => toast(err.message));
+      });
     };
   });
+
   $("userRows").querySelectorAll("[data-toggle]").forEach((b) => {
     b.onclick = () => App.api("/api/admin/employees/" + b.dataset.toggle,
                               { method: "PATCH", body: { is_active: b.dataset.active !== "true" } })
-      .then(refresh).catch((err) => alert(err.message));
+      .then(refresh).catch((err) => toast(err.message));
   });
+
   $("userRows").querySelectorAll("[data-del]").forEach((b) => {
     b.onclick = () => {
-      if (!confirm("Remove " + b.dataset.name + "? They will no longer be able to sign in.")) return;
-      App.api("/api/admin/employees/" + b.dataset.del, { method: "DELETE" })
-        .then(refresh).catch((err) => alert(err.message));
+      confirmAsk("Remove " + b.dataset.name + "?",
+                 "They will no longer be able to sign in. Reports they already saved are kept.",
+                 "Remove").then((yes) => {
+        if (!yes) return;
+        App.api("/api/admin/employees/" + b.dataset.del, { method: "DELETE" })
+          .then(() => { toast("Account removed."); refresh(); })
+          .catch((err) => toast(err.message));
+      });
     };
   });
 }
 
 function renderPayments(subs) {
+  $("tabBillingSub").textContent = subs.length
+    ? subs.length + (subs.length === 1 ? " payment" : " payments") : "None yet";
   $("payRows").innerHTML = subs.length ? subs.map((s) => `
     <tr><td>${esc(s.plan_code)}</td>
-        <td style="font-size:12.5px">${new Date(s.period_start).toLocaleDateString()} – ${new Date(s.period_end).toLocaleDateString()}</td>
+        <td class="quiet">${new Date(s.period_start).toLocaleDateString()} – ${new Date(s.period_end).toLocaleDateString()}</td>
         <td>₹${(s.amount_paise / 100).toLocaleString("en-IN")}</td>
-        <td style="font-size:11.5px;color:#5d6b7a">${esc(s.razorpay_order_id || "—")}</td>
-        <td style="font-size:12.5px">${new Date(s.created_at).toLocaleDateString()}</td></tr>`).join("")
-    : '<tr><td colspan="5" style="color:#8793a1;padding:14px">No payments yet.</td></tr>';
+        <td class="quiet">${esc(s.razorpay_order_id || "—")}</td>
+        <td class="quiet">${new Date(s.created_at).toLocaleDateString()}</td></tr>`).join("")
+    : emptyRow(5, "No payments yet.");
 }
 
 boot();

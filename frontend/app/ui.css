@@ -1,0 +1,367 @@
+/* ============================================================================
+   ui.css — the shared design system.
+
+   Every class here is prefixed `t-`. That is not decoration: the report sheets
+   (#attendance-card, #report, #report-container) are captured with html2canvas
+   and sent to management, so their pixels must not move. A prefixed, purely
+   class-based system cannot cascade into them by accident. There are no bare
+   element selectors in this file for the same reason.
+
+   Inherited properties are the other hazard — a sheet with no font-family of
+   its own would pick up the body's. Each sheet now declares its own font,
+   colour and background, so the two are independent. If you add a rule here
+   that sets an inherited property on a shared ancestor, re-run the export diff.
+
+   Built mobile-first: the people filling these reports are at the mine on a
+   phone, often at shift change, sometimes at 2am.
+   ========================================================================= */
+
+:root {
+  /* Brand navy — the same family as the report headers, so screen and sheet
+     look related without the screen copying the sheet. */
+  --t-navy-900: #071a2f;
+  --t-navy-800: #0b2b4a;
+  --t-navy-700: #0b3c68;   /* the existing report header navy */
+  --t-navy-600: #145084;
+  --t-navy-500: #1d6aa8;
+  --t-navy-300: #7ca9cf;
+  --t-navy-100: #dce8f3;
+
+  --t-ink:        #16202c;
+  --t-ink-soft:   #475667;
+  --t-ink-faint:  #7b8a9c;
+
+  --t-bg:         #eef1f5;
+  --t-surface:    #ffffff;
+  --t-surface-2:  #f6f8fa;
+  --t-line:       #dde3ea;
+  --t-line-soft:  #e9edf2;
+
+  --t-ok:         #0f7b43;
+  --t-ok-bg:      #e3f5ea;
+  --t-ok-line:    #a9ddc0;
+  --t-no:         #b3261e;
+  --t-no-bg:      #fdeaea;
+  --t-no-line:    #f0b4b1;
+  --t-warn:       #8a5a00;
+  --t-warn-bg:    #fdf2dc;
+  --t-warn-line:  #ecd3a0;
+  --t-wa:         #128C7E;   /* WhatsApp, used only for the share action */
+
+  --t-r-sm: 6px;
+  --t-r:    10px;
+  --t-r-lg: 16px;
+  --t-r-pill: 999px;
+
+  --t-sp-1: 4px;  --t-sp-2: 8px;  --t-sp-3: 12px;
+  --t-sp-4: 16px; --t-sp-5: 24px; --t-sp-6: 32px;
+
+  --t-shadow-1: 0 1px 2px rgba(11, 43, 74, .06), 0 1px 3px rgba(11, 43, 74, .08);
+  --t-shadow-2: 0 2px 6px rgba(11, 43, 74, .08), 0 8px 24px rgba(11, 43, 74, .08);
+  --t-shadow-up: 0 -2px 10px rgba(11, 43, 74, .10);
+
+  --t-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+
+  /* Height of the sticky action bar, so content can clear it. Pages that
+     have one add .t-app--bar; pages that don't keep the 0 and lose nothing. */
+  --t-actionbar: 0px;
+}
+
+/* Night shift runs 22:00–06:00. A phone at full brightness underground is
+   unpleasant, so the chrome follows the device. The sheets never do: they are
+   an export artifact and stay white. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --t-ink:       #e8edf3;
+    --t-ink-soft:  #a9b6c6;
+    --t-ink-faint: #7f8da0;
+    --t-bg:        #0c1620;
+    --t-surface:   #13202e;
+    --t-surface-2: #182636;
+    --t-line:      #26384b;
+    --t-line-soft: #1e2d3e;
+    --t-navy-100:  #17304a;
+    --t-ok:        #4ade80;
+    --t-ok-bg:     #10301f;
+    --t-ok-line:   #1d5737;
+    --t-no:        #ff8a80;
+    --t-no-bg:     #351614;
+    --t-no-line:   #6b2621;
+    --t-warn-bg:   #332611;
+    --t-warn-line: #5d4616;
+    --t-shadow-1: 0 1px 2px rgba(0,0,0,.4);
+    --t-shadow-2: 0 2px 6px rgba(0,0,0,.35), 0 8px 24px rgba(0,0,0,.3);
+  }
+}
+:root[data-theme="dark"] {
+  --t-ink:       #e8edf3;
+  --t-ink-soft:  #a9b6c6;
+  --t-ink-faint: #7f8da0;
+  --t-bg:        #0c1620;
+  --t-surface:   #13202e;
+  --t-surface-2: #182636;
+  --t-line:      #26384b;
+  --t-line-soft: #1e2d3e;
+  --t-navy-100:  #17304a;
+  --t-ok:        #4ade80;
+  --t-ok-bg:     #10301f;
+  --t-ok-line:   #1d5737;
+  --t-no:        #ff8a80;
+  --t-no-bg:     #351614;
+  --t-no-line:   #6b2621;
+  --t-warn-bg:   #332611;
+  --t-warn-line: #5d4616;
+}
+
+/* Border-box, but only for this system's own elements. A global `*` reset is
+   the normal way to do this and is exactly what must not happen here: it would
+   reach inside the captured sheets and move their pixels. Matching on the `t-`
+   prefix keeps it to elements this file owns, and :where() keeps it out of the
+   specificity contest so a component rule always wins. */
+:where([class^="t-"], [class*=" t-"]) { box-sizing: border-box; }
+
+/* ── page shell ───────────────────────────────────────────────────────── */
+.t-app--bar { --t-actionbar: 76px; }
+.t-app {
+  margin: 0;
+  background: var(--t-bg);
+  color: var(--t-ink);
+  font-family: var(--t-font);
+  -webkit-text-size-adjust: 100%;
+}
+.t-wrap {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: var(--t-sp-4);
+  padding-bottom: calc(var(--t-actionbar) + var(--t-sp-5));
+}
+.t-wrap--wide { max-width: 1320px; }
+
+/* ── page header: what this is, and the two fields that drive it ──────── */
+.t-head {
+  position: sticky; top: 0; z-index: 30;
+  background: var(--t-surface);
+  border-bottom: 1px solid var(--t-line);
+  box-shadow: var(--t-shadow-1);
+}
+.t-head__in {
+  max-width: 1180px; margin: 0 auto;
+  padding: var(--t-sp-3) var(--t-sp-4);
+  display: flex; align-items: center; gap: var(--t-sp-3); flex-wrap: wrap;
+}
+.t-head__title {
+  margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em;
+  color: var(--t-ink); line-height: 1.2;
+}
+.t-head__sub { margin: 2px 0 0; font-size: 12.5px; color: var(--t-ink-faint); }
+.t-head__grow { flex: 1 1 auto; }
+
+/* ── key fields, shown as chips rather than a stack of full-width inputs ─ */
+.t-keys { display: flex; gap: var(--t-sp-2); flex-wrap: wrap; }
+.t-key {
+  display: inline-flex; align-items: center; gap: var(--t-sp-2);
+  background: var(--t-surface-2);
+  border: 1px solid var(--t-line);
+  border-radius: var(--t-r);
+  padding: 6px 10px;
+}
+.t-key > span {
+  font-size: 10.5px; font-weight: 700; letter-spacing: .07em;
+  text-transform: uppercase; color: var(--t-ink-faint); white-space: nowrap;
+}
+.t-key select, .t-key input {
+  font: inherit; font-size: 15px; font-weight: 600;
+  color: var(--t-ink); background: transparent;
+  border: 0; outline: none; padding: 0; max-width: 100%;
+}
+.t-key:focus-within { border-color: var(--t-navy-500); box-shadow: 0 0 0 3px rgba(29,106,168,.15); }
+
+/* ── cards ────────────────────────────────────────────────────────────── */
+.t-card {
+  background: var(--t-surface);
+  border: 1px solid var(--t-line);
+  border-radius: var(--t-r-lg);
+  box-shadow: var(--t-shadow-1);
+  margin-bottom: var(--t-sp-4);
+  overflow: hidden;
+}
+.t-card__head {
+  display: flex; align-items: center; gap: var(--t-sp-3);
+  padding: var(--t-sp-3) var(--t-sp-4);
+  border-bottom: 1px solid var(--t-line-soft);
+  background: var(--t-surface-2);
+}
+.t-card__title { margin: 0; font-size: 14px; font-weight: 700; color: var(--t-ink); }
+.t-card__hint  { margin: 2px 0 0; font-size: 12px; color: var(--t-ink-faint); font-weight: 400; }
+.t-card__body  { padding: var(--t-sp-4); }
+.t-card__body--flush { padding: 0; }
+
+/* ── buttons: one shape, a strict hierarchy ───────────────────────────── */
+.t-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font-family: var(--t-font); font-size: 14.5px; font-weight: 650;
+  line-height: 1; text-decoration: none; white-space: nowrap;
+  padding: 11px 16px; min-height: 44px;           /* a real touch target */
+  border-radius: var(--t-r); border: 1px solid transparent;
+  background: var(--t-surface); color: var(--t-ink);
+  border-color: var(--t-line);
+  cursor: pointer; transition: background .12s, border-color .12s, opacity .12s;
+}
+.t-btn:hover  { background: var(--t-surface-2); }
+.t-btn:active { transform: translateY(1px); }
+.t-btn:focus-visible { outline: 2px solid var(--t-navy-500); outline-offset: 2px; }
+.t-btn[disabled], .t-btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+
+.t-btn--primary {
+  background: var(--t-navy-700); color: #fff; border-color: var(--t-navy-700);
+}
+.t-btn--primary:hover { background: var(--t-navy-600); }
+
+.t-btn--wa { background: var(--t-wa); color: #fff; border-color: var(--t-wa); }
+.t-btn--wa:hover { background: #0f7a6d; }
+
+.t-btn--ghost { background: transparent; border-color: var(--t-line); }
+.t-btn--danger { color: var(--t-no); border-color: var(--t-no-line); background: var(--t-no-bg); }
+.t-btn--sm { min-height: 36px; padding: 8px 12px; font-size: 13px; }
+.t-btn--block { width: 100%; }
+
+/* ── inputs ───────────────────────────────────────────────────────────── */
+.t-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.t-label {
+  font-size: 11px; font-weight: 700; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--t-ink-faint);
+}
+.t-input, .t-select {
+  font-family: var(--t-font); font-size: 16px;   /* 16px stops iOS zooming on focus */
+  color: var(--t-ink); background: var(--t-surface);
+  border: 1px solid var(--t-line); border-radius: var(--t-r-sm);
+  padding: 10px 12px; min-height: 44px; width: 100%; max-width: 100%;
+}
+.t-input:focus, .t-select:focus {
+  outline: none; border-color: var(--t-navy-500);
+  box-shadow: 0 0 0 3px rgba(29,106,168,.15);
+}
+.t-input::placeholder { color: var(--t-ink-faint); }
+.t-grid { display: grid; gap: var(--t-sp-3); }
+@media (min-width: 720px) {
+  .t-grid--2 { grid-template-columns: 1fr 1fr; }
+  .t-grid--3 { grid-template-columns: repeat(3, 1fr); }
+  .t-grid--auto { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+}
+
+/* ── segmented control: the Present / Absent switch ───────────────────── */
+.t-seg { display: inline-flex; background: var(--t-surface-2);
+         border: 1px solid var(--t-line); border-radius: var(--t-r-sm); padding: 2px; }
+.t-seg button {
+  font-family: var(--t-font); font-size: 13px; font-weight: 700;
+  border: 0; background: transparent; color: var(--t-ink-soft);
+  padding: 8px 14px; min-height: 38px; border-radius: 5px; cursor: pointer;
+}
+/* The selected half is filled, not merely tinted text. At 2am, half-asleep,
+   "which one is on?" has to be answerable at a glance and in sunlight. */
+.t-seg button[aria-pressed="true"] { box-shadow: var(--t-shadow-1); }
+.t-seg button[data-v="Present"][aria-pressed="true"] {
+  background: var(--t-ok-bg); color: var(--t-ok); box-shadow: inset 0 0 0 1px var(--t-ok-line);
+}
+.t-seg button[data-v="Absent"][aria-pressed="true"] {
+  background: var(--t-no-bg); color: var(--t-no); box-shadow: inset 0 0 0 1px var(--t-no-line);
+}
+.t-seg button:focus-visible { outline: 2px solid var(--t-navy-500); outline-offset: -2px; }
+
+/* ── tabs (crew switcher) ─────────────────────────────────────────────── */
+.t-tabs {
+  display: flex; gap: var(--t-sp-2); overflow-x: auto;
+  padding-bottom: 2px; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+}
+.t-tabs::-webkit-scrollbar { display: none; }
+.t-tab {
+  flex: 0 0 auto; text-align: left; cursor: pointer;
+  background: var(--t-surface); border: 1px solid var(--t-line);
+  border-radius: var(--t-r); padding: 10px 14px; min-height: 44px;
+  font-family: var(--t-font); color: var(--t-ink);
+}
+.t-tab b { display: block; font-size: 14px; font-weight: 700; }
+.t-tab span { display: block; font-size: 11.5px; color: var(--t-ink-faint); margin-top: 2px; }
+.t-tab[aria-selected="true"] {
+  border-color: var(--t-navy-600); background: var(--t-navy-100);
+  box-shadow: inset 0 0 0 1px var(--t-navy-600);
+}
+
+/* ── stat strip ───────────────────────────────────────────────────────── */
+.t-stats { display: flex; gap: var(--t-sp-2); flex-wrap: wrap; }
+.t-stat {
+  flex: 1 1 90px; background: var(--t-surface-2);
+  border: 1px solid var(--t-line); border-radius: var(--t-r);
+  padding: 10px 12px; min-width: 0;
+}
+.t-stat b { display: block; font-size: 22px; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; }
+.t-stat span {
+  display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .07em;
+  text-transform: uppercase; color: var(--t-ink-faint); margin-top: 3px;
+}
+.t-stat--ok b { color: var(--t-ok); }
+.t-stat--no b { color: var(--t-no); }
+
+/* ── badges ───────────────────────────────────────────────────────────── */
+.t-badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11.5px; font-weight: 700; line-height: 1;
+  padding: 5px 9px; border-radius: var(--t-r-pill);
+  border: 1px solid var(--t-line); background: var(--t-surface-2); color: var(--t-ink-soft);
+}
+.t-badge--ok   { background: var(--t-ok-bg);   border-color: var(--t-ok-line);   color: var(--t-ok); }
+.t-badge--no   { background: var(--t-no-bg);   border-color: var(--t-no-line);   color: var(--t-no); }
+.t-badge--warn { background: var(--t-warn-bg); border-color: var(--t-warn-line); color: var(--t-warn); }
+.t-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+
+/* ── disclosure: where rarely-used controls live ──────────────────────── */
+.t-more { border-top: 1px solid var(--t-line-soft); }
+.t-more > summary {
+  list-style: none; cursor: pointer; user-select: none;
+  padding: var(--t-sp-3) var(--t-sp-4); min-height: 44px;
+  display: flex; align-items: center; gap: var(--t-sp-2);
+  font-size: 13.5px; font-weight: 650; color: var(--t-ink-soft);
+}
+.t-more > summary::-webkit-details-marker { display: none; }
+.t-more > summary::after {
+  content: "›"; margin-left: auto; font-size: 20px; line-height: 1;
+  color: var(--t-ink-faint); transform: rotate(90deg); transition: transform .15s;
+}
+.t-more[open] > summary::after { transform: rotate(-90deg); }
+.t-more > summary:hover { background: var(--t-surface-2); }
+.t-more__body { padding: 0 var(--t-sp-4) var(--t-sp-4); }
+
+/* ── sticky action bar: the two things you came to do ─────────────────── */
+.t-actions {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+  background: var(--t-surface);
+  border-top: 1px solid var(--t-line);
+  box-shadow: var(--t-shadow-up);
+  padding: var(--t-sp-2) var(--t-sp-3);
+  padding-bottom: calc(var(--t-sp-2) + env(safe-area-inset-bottom, 0px));
+}
+.t-actions__in {
+  max-width: 1180px; margin: 0 auto;
+  display: flex; gap: var(--t-sp-2); align-items: center;
+}
+.t-actions .t-btn { flex: 1 1 auto; }
+.t-actions .t-btn--icon { flex: 0 0 auto; width: 46px; padding: 0; }
+
+/* ── the report sheet, shown as a preview ─────────────────────────────── */
+.t-sheet { background: var(--t-surface-2); padding: var(--t-sp-3); overflow-x: auto; }
+.t-sheet__note {
+  font-size: 12px; color: var(--t-ink-faint);
+  padding: 0 var(--t-sp-4) var(--t-sp-3); margin: 0;
+}
+
+/* ── misc ─────────────────────────────────────────────────────────────── */
+.t-note { font-size: 12.5px; color: var(--t-ink-faint); line-height: 1.55; margin: 0; }
+.t-empty {
+  padding: var(--t-sp-5) var(--t-sp-4); text-align: center;
+  color: var(--t-ink-faint); font-size: 13.5px;
+}
+.t-sr {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+@media print { .t-head, .t-actions, .t-more, .no-print { display: none !important; } }

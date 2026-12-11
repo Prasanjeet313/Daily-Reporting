@@ -11,34 +11,48 @@
     <script src="roster-engine.js"></script>
     
     <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f2f5; padding: 20px; }
-        #report-container { background: #fff; padding: 40px; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); max-width: 1050px; margin: auto; }
-        h2 { text-align: center; color: #1a365d; margin-bottom: 5px; font-size: 24px; text-transform: uppercase; letter-spacing: 1px; }
-        h4 { text-align: center; color: #4a5568; margin-top: 0; margin-bottom: 25px; font-weight: normal; }
+        /* #report-container is both the form people fill and the thing
+           html2canvas captures and sends to management, so its pixels must not
+           move. Two defences. It declares the font and colour it used to take
+           by inheritance from the page, so the chrome's typography cannot
+           reach it. And every rule below that used to be a bare element
+           selector is fenced inside it.
+
+           The fence is :where() and not a plain descendant selector on
+           purpose: a plain one would add an id's specificity and start
+           beating the sheet's own class rules, which silently relaid the
+           production table the first time this was tried. :where() counts for
+           nothing, so the cascade inside the sheet is exactly as it was.
+
+           Touch any of this and re-run the export pixel diff for both views. */
+        #report-container {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #000;
+            background: #fff; padding: 40px; border-radius: 8px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08); max-width: 1050px; margin: auto;
+        }
+        :where(#report-container) h2 { text-align: center; color: #1a365d; margin-bottom: 5px; font-size: 24px; text-transform: uppercase; letter-spacing: 1px; }
+        :where(#report-container) h4 { text-align: center; color: #4a5568; margin-top: 0; margin-bottom: 25px; font-weight: normal; }
         
         /* Master Stoppage Panel */
         .stoppage-panel { background: #fff3cd; border-left: 5px solid #ffc107; padding: 15px 20px; margin-bottom: 25px; border-radius: 4px; display: flex; flex-wrap: wrap; gap: 15px; align-items: center; }
         .stoppage-panel h5 { margin: 0 10px 0 0; font-size: 15px; color: #856404; width: 100%; }
         
         /* Tables */
-        table { width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 14px; }
-        th, td { border: 1px solid #cbd5e1; padding: 10px 12px; text-align: left; vertical-align: middle; }
-        th { background-color: #1a365d; color: white; font-weight: 600; }
+        :where(#report-container) table { width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 14px; }
+        :where(#report-container) th, :where(#report-container) td { border: 1px solid #cbd5e1; padding: 10px 12px; text-align: left; vertical-align: middle; }
+        :where(#report-container) th { background-color: #1a365d; color: white; font-weight: 600; }
         .section-header { background-color: #e2e8f0; font-weight: bold; color: #1a202c; }
         
         /* Inputs, Selects & Textareas */
-        input, select, textarea { padding: 7px; width: 100%; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 4px; background-color: #f8fafc; font-family: inherit; color: #334155; }
-        input:focus, select:focus, textarea:focus { outline: none; border-color: #3b82f6; background-color: #fff; }
-        input[type="time"] { width: auto; }
-        textarea { resize: none; overflow: hidden; min-height: 35px; line-height: 1.4; }
+        :where(#report-container) input, :where(#report-container) select, :where(#report-container) textarea { padding: 7px; width: 100%; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 4px; background-color: #f8fafc; font-family: inherit; color: #334155; }
+        :where(#report-container) input:focus, :where(#report-container) select:focus, :where(#report-container) textarea:focus { outline: none; border-color: #3b82f6; background-color: #fff; }
+        :where(#report-container) input[type="time"] { width: auto; }
+        :where(#report-container) textarea { resize: none; overflow: hidden; min-height: 35px; line-height: 1.4; }
         
         /* Buttons */
         .btn { padding: 8px 15px; background-color: #1a365d; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; font-weight: 600; transition: 0.2s; }
         .btn:hover { background-color: #2a4365; }
-        .btn-export { background-color: #059669; font-size: 14px; margin-right: 10px; }
-        .btn-export:hover { background-color: #047857; }
-        .btn-blasting { background-color: #d97706; font-size: 14px; }
-        .btn-blasting:hover { background-color: #b45309; }
         .btn-add { background-color: #10b981; padding: 4px 10px; font-size: 16px; line-height: 1; border-radius: 4px; margin-left: 5px; }
         .btn-add:hover { background-color: #059669; }
         .btn-remove { background-color: #ef4444; padding: 4px 10px; font-size: 16px; line-height: 1; border-radius: 4px; margin-left: 5px; }
@@ -63,19 +77,6 @@
         .counter-widget { display: flex; align-items: center; justify-content: flex-start; gap: 5px; }
         .counter-widget input { width: 45px; text-align: center; font-weight: bold; padding: 5px; background: #e2e8f0; border: 1px solid #cbd5e1; border-radius: 4px; pointer-events: none; }
         
-        /* ===================== report tiles ===================== */
-        .view-tiles { max-width: 1050px; margin: 0 auto 16px; display: grid;
-                      grid-template-columns: 1fr 1fr; gap: 10px; }
-        .view-tile { background: #fff; border: 1px solid #cbd5e1; border-top: 3px solid #cbd5e1;
-                     border-radius: 8px; padding: 12px 16px; cursor: pointer; text-align: left;
-                     font-family: inherit; color: #1a202c; transition: .15s;
-                     box-shadow: 0 1px 4px rgba(0,0,0,.07); }
-        .view-tile:hover { border-color: #94a3b8; box-shadow: 0 2px 9px rgba(0,0,0,.13); }
-        .view-tile .vt-name { display: block; font-size: 15px; font-weight: 700; color: #1a365d; }
-        .view-tile .vt-meta { display: block; margin-top: 3px; font-size: 12px; color: #64748b; }
-        .view-tile.active { border-color: #1a365d; border-top-color: #1a365d; background: #f1f5fb;
-                            box-shadow: 0 3px 11px rgba(26,54,93,.2); }
-
         /* ===================== production statement =====================
            Only three columns, so the sheet is deliberately narrower than the
            operations report and set in larger type. SM / ROM is one merged
@@ -140,9 +141,15 @@
         .grand-row td.num { text-align: center; font-size: 16px; }
         .add-row td { background: #fafcff; padding: 7px 12px; }
         #report-container.hide-remarks .col-remarks { display: none !important; }
-        .incharge-toggle { display: none; align-items: center; gap: 7px; justify-content: center;
-                           margin: 0 auto 16px; font-size: 13px; color: #334155; cursor: pointer; }
-        .incharge-toggle input { width: auto; margin: 0; }
+        /* Only the production statement can carry the shift incharge, so the
+           switch exists only while that view is on. */
+        .incharge-toggle { display: none; align-items: center; gap: 10px;
+                           margin: 0 0 var(--t-sp-4); padding: 12px 14px; cursor: pointer;
+                           background: var(--t-surface); border: 1px solid var(--t-line);
+                           border-radius: var(--t-r); font-size: 13.5px; font-weight: 600;
+                           color: var(--t-ink); box-shadow: var(--t-shadow-1); }
+        .incharge-toggle input { width: 20px; height: 20px; margin: 0; flex: none;
+                                 accent-color: var(--t-navy-600); }
         .incharge-toggle.on { display: flex; }
 
         /* ===================== responsive =====================
@@ -154,7 +161,12 @@
         .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
         #report-container.force-desktop { width: 1050px; max-width: none; padding: 40px; }
         #report-container.force-desktop .table-wrap { overflow: visible; }
-        .toolbar-actions { text-align: center; margin-bottom: 20px; }
+        /* The blasting log belongs to the operations shift, is done once a day
+           between 2 and 4pm, and is not what most visits are for, so it sits
+           in the page rather than competing for the thumb in the action bar. */
+        .blasting-row { margin-bottom: var(--t-sp-4); }
+        .blasting-row .t-btn { width: 100%; }
+        @media (min-width: 560px) { .blasting-row .t-btn { width: auto; } }
 
         @media (max-width: 860px) {
             body { padding: 10px; }
@@ -202,36 +214,48 @@
 
         @media print { .no-print { display: none !important; } }
     </style>
+<link rel="stylesheet" href="app/ui.css">
 <script src="app/session.js" data-feature="shift_report"></script>
 <script src="app/share.js"></script>
 <script src="app/records.js"></script>
 </head>
-<body>
+<body class="t-app t-app--bar">
 
-<div class="no-print view-tiles" id="viewTiles">
-    <button type="button" class="view-tile active" data-view="operations" onclick="selectView('operations')">
-        <span class="vt-name">Daily Shift Operations Report</span>
-        <span class="vt-meta">Equipment status, stoppages, trips &amp; handover</span>
-    </button>
-    <button type="button" class="view-tile" data-view="production" onclick="selectView('production')">
-        <span class="vt-name">Daily Shift Production Report</span>
-        <span class="vt-meta">SM &amp; ROM production by seam, with trip counts</span>
-    </button>
-</div>
+<header class="t-head no-print">
+  <div class="t-head__in">
+    <div>
+      <h1 class="t-head__title">Shift Report</h1>
+      <p class="t-head__sub">Tubed Coal Mine</p>
+    </div>
+  </div>
+</header>
 
-<label class="incharge-toggle no-print" id="inchargeToggle">
+<main class="t-wrap">
+
+  <!-- Two different reports come off this one page and are saved as separate
+       records, so which one is being filled has to be unmistakable. -->
+  <div class="t-tabs no-print" id="viewTiles" role="tablist" aria-label="Report">
+    <button type="button" class="t-tab" role="tab" aria-selected="true"
+            data-view="operations" onclick="selectView('operations')">
+      <b>Operations</b><span>Equipment status, stoppages, trips &amp; handover</span>
+    </button>
+    <button type="button" class="t-tab" role="tab" aria-selected="false"
+            data-view="production" onclick="selectView('production')">
+      <b>Production</b><span>SM &amp; ROM by seam, with trip counts</span>
+    </button>
+  </div>
+
+  <div id="records-bar" class="no-print" style="margin-top:var(--t-sp-4)"></div>
+
+  <label class="incharge-toggle no-print" id="inchargeToggle">
     <input type="checkbox" id="showIncharge" onchange="applyInchargeVisibility()">
-    Include Shift Incharge on the production report
-</label>
+    Include the shift incharge on the production report
+  </label>
 
-<div class="no-print toolbar-actions">
-    <button class="btn btn-export" id="dlJpgBtn" onclick="downloadJPG()">⬇ Save &amp; Download JPG</button>
-    <button class="btn btn-export wa-btn" id="waBtn" onclick="shareJPG()"><span data-wa-icon></span>Save &amp; Share on WhatsApp</button>
-    <button class="btn btn-export" id="dlPdfBtn" onclick="downloadPDF()">⬇ Download PDF</button>
-    <button class="btn btn-blasting" onclick="logGlobalBlasting()">🧨 Log Daily Blasting (2 PM - 4 PM)</button>
-</div>
-
-<div id="records-bar" class="no-print"></div>
+  <div class="blasting-row no-print">
+    <button type="button" class="t-btn" id="blastingBtn" onclick="logGlobalBlasting()">
+      Log daily blasting (2&nbsp;PM&nbsp;&ndash;&nbsp;4&nbsp;PM)</button>
+  </div>
 
 <div id="report-container">
     <h2>DAILY SHIFT REPORT - TUBED COAL MINE</h2>
@@ -508,6 +532,19 @@
     </div><!-- /view-production -->
 </div>
 
+</main>
+
+<div class="t-actions no-print">
+  <div class="t-actions__in">
+    <button type="button" class="t-btn t-btn--wa" id="waBtn" onclick="shareJPG()">
+      <span data-wa-icon></span>Save &amp; share on WhatsApp</button>
+    <button type="button" class="t-btn" id="dlPdfBtn" onclick="downloadPDF()">PDF</button>
+    <button type="button" class="t-btn t-btn--primary t-btn--icon" id="dlJpgBtn"
+            onclick="downloadJPG()" aria-label="Save and download as JPG"
+            title="Save and download JPG">&#11015;</button>
+  </div>
+</div>
+
 <script>
     // Initialize Date
     document.getElementById('reportDate').valueAsDate = new Date();
@@ -530,14 +567,14 @@
         const box = document.getElementById('report-container');
         document.getElementById('view-operations').style.display = (view === 'operations') ? '' : 'none';
         document.getElementById('view-production').style.display = (view === 'production') ? '' : 'none';
-        document.querySelectorAll('.view-tile').forEach(t => {
-            t.classList.toggle('active', t.dataset.view === view);
+        document.querySelectorAll('#viewTiles [data-view]').forEach(t => {
+            t.setAttribute('aria-selected', String(t.dataset.view === view));
         });
         box.classList.toggle('view-production', view === 'production');
         box.querySelector('h2').textContent = VIEW_INFO[view].title;
         box.querySelector('h4').textContent = VIEW_INFO[view].subtitle;
         // logging a blasting stoppage belongs to the operations report only
-        document.querySelector('.btn-blasting').style.display = (view === 'operations') ? '' : 'none';
+        document.querySelector('.blasting-row').style.display = (view === 'operations') ? '' : 'none';
         document.getElementById('inchargeToggle').classList.toggle('on', view === 'production');
         if (window.Records) Records.reload();   // operations and production are separate records
         applyInchargeVisibility();

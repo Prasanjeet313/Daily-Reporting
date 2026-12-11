@@ -5,354 +5,186 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Tubed Coal Mine &mdash; Daily Reporting</title>
 <meta name="description" content="Daily reporting tools for Tubed Coal Mine: shift attendance, manpower intimation and daily shift report.">
+<link rel="stylesheet" href="app/ui.css">
 <style>
-  :root{
-    --navy:#0b3c68;
-    --navy-deep:#072541;
-    --navy-mid:#145084;
-    --lightblue:#dce6f1;
-    --page:#eceff1;
-    --card:#ffffff;
-    --text:#1a2733;
-    --muted:#5b6b7b;
-    --border:#d4dce4;
+  /* This page has no exported sheet, so it is plain design-system markup.
+     The four tools are opened several times a day by people who already know
+     what they do, so the old brochure copy is gone: a card is a name, one
+     line of what it produces, and a target big enough for a gloved thumb. */
+
+  .h-now {
+    display: flex; flex-wrap: wrap; align-items: baseline;
+    gap: var(--t-sp-2) var(--t-sp-4);
+    margin: 0 0 var(--t-sp-4);
   }
-  *{box-sizing:border-box;}
-  html,body{height:100%;}
-  body{
-    margin:0;
-    background:var(--page);
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
-    color:var(--text);
-    display:flex;
-    flex-direction:column;
-    -webkit-font-smoothing:antialiased;
+  .h-now__date { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+  .h-now__shift {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 12.5px; font-weight: 700; letter-spacing: .04em;
+    text-transform: uppercase;
+    background: var(--t-navy-100); color: var(--t-navy-600);
+    border: 1px solid var(--t-navy-300); border-radius: var(--t-r-pill);
+    padding: 4px 11px;
   }
 
-  /* ---------- Header ---------- */
-  .masthead{
-    background:linear-gradient(160deg,var(--navy) 0%,var(--navy-deep) 100%);
-    color:#fff;
-    padding:34px 20px 30px 20px;
-    border-bottom:4px solid var(--navy-mid);
-  }
-  .masthead-inner{max-width:1080px;margin:0 auto;}
-  .eyebrow{
-    display:inline-block;
-    font-size:11px;
-    font-weight:700;
-    letter-spacing:1.6px;
-    text-transform:uppercase;
-    color:#a8c6e4;
-    border:1px solid rgba(168,198,228,.45);
-    border-radius:3px;
-    padding:4px 9px;
-    margin-bottom:14px;
-  }
-  .masthead h1{
-    margin:0 0 8px 0;
-    font-size:30px;
-    font-weight:700;
-    letter-spacing:.4px;
-    line-height:1.2;
-  }
-  .masthead p{
-    margin:0;
-    font-size:14.5px;
-    color:#c9dcee;
-    max-width:640px;
-    line-height:1.55;
-  }
-  .datestrip{
-    margin-top:18px;
-    display:flex;
-    flex-wrap:wrap;
-    gap:8px 22px;
-    font-size:12.5px;
-    color:#a8c6e4;
-  }
-  .datestrip b{color:#fff;font-weight:600;}
+  .h-grid { display: grid; gap: var(--t-sp-3); }
+  @media (min-width: 680px) { .h-grid { grid-template-columns: 1fr 1fr; } }
 
-  /* ---------- Cards ---------- */
-  main{flex:1 0 auto;padding:28px 20px 40px 20px;}
-  .wrap{max-width:1080px;margin:0 auto;}
-  .section-label{
-    font-size:12px;
-    font-weight:700;
-    letter-spacing:1.2px;
-    text-transform:uppercase;
-    color:var(--muted);
-    margin:0 0 14px 0;
+  .card {
+    display: flex; align-items: center; gap: var(--t-sp-3);
+    background: var(--t-surface);
+    border: 1px solid var(--t-line);
+    border-radius: var(--t-r-lg);
+    box-shadow: var(--t-shadow-1);
+    padding: var(--t-sp-4);
+    min-height: 92px;
+    text-decoration: none; color: inherit;
+    transition: border-color .12s, box-shadow .12s, transform .12s;
   }
-  .grid{
-    display:grid;
-    grid-template-columns:repeat(auto-fit,minmax(300px,1fr));
-    gap:18px;
-  }
-  .card{
-    display:flex;
-    flex-direction:column;
-    background:var(--card);
-    border:1px solid var(--border);
-    border-top:4px solid var(--navy);
-    border-radius:8px;
-    padding:20px 20px 18px 20px;
-    text-decoration:none;
-    color:inherit;
-    box-shadow:0 2px 6px rgba(11,60,104,.08);
-    transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease;
-  }
-  .card:hover,.card:focus-visible{
-    transform:translateY(-3px);
-    box-shadow:0 10px 22px rgba(11,60,104,.16);
-    outline:none;
-  }
-  .card:focus-visible{border-color:var(--navy-mid);box-shadow:0 0 0 3px rgba(20,80,132,.35);}
-  .card:active{transform:translateY(-1px);}
+  .card:hover { border-color: var(--t-navy-300); box-shadow: var(--t-shadow-2); }
+  .card:active { transform: translateY(1px); }
+  .card:focus-visible { outline: 2px solid var(--t-navy-500); outline-offset: 2px; }
 
-  .card-top{display:flex;align-items:center;gap:12px;margin-bottom:12px;}
-  .icon{
-    flex:0 0 auto;
-    width:44px;height:44px;
-    border-radius:6px;
-    background:var(--lightblue);
-    color:var(--navy);
-    display:flex;align-items:center;justify-content:center;
+  .card .icon {
+    flex: none; width: 44px; height: 44px; border-radius: var(--t-r);
+    background: var(--t-navy-100); color: var(--t-navy-600);
+    display: flex; align-items: center; justify-content: center;
   }
-  .icon svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
-  .card h2{
-    margin:0;
-    font-size:17.5px;
-    font-weight:700;
-    color:var(--navy);
-    line-height:1.3;
+  .card .icon svg {
+    width: 23px; height: 23px; stroke: currentColor; fill: none;
+    stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
   }
-  .card .sub{
-    margin:2px 0 0 0;
-    font-size:11.5px;
-    font-weight:600;
-    letter-spacing:.6px;
-    text-transform:uppercase;
-    color:var(--muted);
+  .card .body { flex: 1 1 auto; min-width: 0; }
+  .card h2 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.25; }
+  .card .desc { margin: 3px 0 0; font-size: 12.5px; color: var(--t-ink-faint); line-height: 1.45; }
+  .card .tags { display: flex; gap: 5px; margin-top: 7px; flex-wrap: wrap; }
+  .card .tag {
+    font-size: 9.5px; font-weight: 700; letter-spacing: .07em;
+    padding: 2px 6px; border-radius: 3px;
+    background: var(--t-surface-2); color: var(--t-ink-faint);
+    border: 1px solid var(--t-line);
   }
-  .card p.desc{
-    margin:0 0 14px 0;
-    font-size:13.5px;
-    line-height:1.6;
-    color:#3d4d5c;
-  }
-  ul.points{
-    list-style:none;
-    margin:0 0 16px 0;
-    padding:0;
-    font-size:12.8px;
-    color:#41525f;
-  }
-  ul.points li{
-    position:relative;
-    padding-left:16px;
-    margin-bottom:5px;
-    line-height:1.5;
-  }
-  ul.points li::before{
-    content:"";
-    position:absolute;
-    left:2px;top:7px;
-    width:6px;height:6px;
-    border-radius:50%;
-    background:var(--navy-mid);
-  }
-  .card-foot{
-    margin-top:auto;
-    padding-top:13px;
-    border-top:1px solid #e7edf3;
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    gap:10px;
-  }
-  .tags{display:flex;flex-wrap:wrap;gap:6px;}
-  .tag{
-    font-size:10.5px;
-    font-weight:700;
-    letter-spacing:.4px;
-    padding:3px 7px;
-    border-radius:3px;
-    background:#eef3f8;
-    color:#44586a;
-    border:1px solid #dde6ef;
-  }
-  .tag.jpg{background:#e8f5e9;color:#1b5e20;border-color:#c8e6c9;}
-  .tag.pdf{background:#fdecea;color:#a01d1d;border-color:#f7cfcb;}
-  .tag.xls{background:#e7f0fb;color:#0f4c92;border-color:#cfe0f6;}
-  .open{
-    font-size:12.5px;
-    font-weight:700;
-    color:var(--navy);
-    white-space:nowrap;
-    display:flex;align-items:center;gap:5px;
-  }
-  .card:hover .open{color:var(--navy-mid);}
-  .open span.arrow{transition:transform .15s ease;display:inline-block;}
-  .card:hover .open span.arrow{transform:translateX(3px);}
+  .card .open { flex: none; color: var(--t-navy-500); font-size: 20px; line-height: 1; }
 
-  /* ---------- Footer ---------- */
-  footer{
-    flex-shrink:0;
-    background:#e2e7ea;
-    border-top:1px solid #cfd8dc;
-    padding:16px 20px;
-    font-size:12px;
-    color:var(--muted);
-  }
-  .footer-inner{
-    max-width:1080px;margin:0 auto;
-    display:flex;flex-wrap:wrap;gap:6px 18px;
-    align-items:center;justify-content:space-between;
-  }
+  /* Tools outside the plan stay visible and are shown locked, so everyone can
+     see what the organisation is paying for and what it is not. */
+  .card.is-locked { opacity: .6; pointer-events: none; }
+  .card.is-locked .icon { background: var(--t-surface-2); color: var(--t-ink-faint); }
+  .card.is-locked .open { font-size: 14px; color: var(--t-ink-faint); }
 
-  @media (max-width:600px){
-    .masthead{padding:26px 16px 24px 16px;}
-    .masthead h1{font-size:23px;}
-    .card-foot{flex-direction:column;align-items:flex-start;}
+  .h-foot {
+    margin-top: var(--t-sp-6); padding-top: var(--t-sp-4);
+    border-top: 1px solid var(--t-line);
+    display: flex; flex-wrap: wrap; gap: 6px 18px; justify-content: space-between;
+    font-size: 12px; color: var(--t-ink-faint);
   }
 </style>
 <script src="app/session.js"></script>
 </head>
-<body>
+<body class="t-app">
 
-<header class="masthead">
-  <div class="masthead-inner">
-    <div class="eyebrow">Tubed Coal Mine</div>
-    <h1>Daily Reporting Portal</h1>
-    <p>Shift-wise reporting tools for mine operations. Fill in the details on screen and export a ready-to-share JPG, PDF or Excel file.</p>
-    <div class="datestrip">
-      <div>Today: <b id="today">&mdash;</b></div>
-      <div>Shifts: <b>A 06:00&ndash;14:00 &nbsp;&middot;&nbsp; B 14:00&ndash;22:00 &nbsp;&middot;&nbsp; C 22:00&ndash;06:00 &nbsp;&middot;&nbsp; G.S</b></div>
+<header class="t-head">
+  <div class="t-head__in">
+    <div>
+      <h1 class="t-head__title">Daily Reporting</h1>
+      <p class="t-head__sub">Tubed Coal Mine</p>
     </div>
   </div>
 </header>
 
-<main>
-  <div class="wrap">
-    <p class="section-label">Reporting Tools</p>
-    <div class="grid">
+<main class="t-wrap">
 
-      <a class="card" data-feature="attendance" href="Attendance.html">
-        <div class="card-top">
-          <div class="icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M17 11l2 2 4-4"/></svg>
-          </div>
-          <div>
-            <h2>Shift Attendance</h2>
-            <p class="sub">Present / Absent Register</p>
-          </div>
-        </div>
-        <p class="desc">Mark attendance for the crew deployed on a selected date and shift, then save the attendance card as an image.</p>
-        <ul class="points">
-          <li>Date and shift selection (A / B / C / G.S)</li>
-          <li>Present&ndash;absent status with remarks per person</li>
-          <li>Add extra manpower not on the roster</li>
-        </ul>
-        <div class="card-foot">
-          <div class="tags"><span class="tag jpg">JPG</span></div>
-          <div class="open">Open tool <span class="arrow">&rarr;</span></div>
-        </div>
-      </a>
-
-      <a class="card" data-feature="manpower_intimation" href="Manpower_Intimation.html">
-        <div class="card-top">
-          <div class="icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-          </div>
-          <div>
-            <h2>Manpower Intimation</h2>
-            <p class="sub">Planned Deployment</p>
-          </div>
-        </div>
-        <p class="desc">Prepare the planned manpower deployment location-wise, with quick-view totals and a fully editable grid.</p>
-        <ul class="points">
-          <li>Location-wise deployment with designations</li>
-          <li>Auto date, day and total manpower summary</li>
-          <li>Every cell editable directly in the report</li>
-        </ul>
-        <div class="card-foot">
-          <div class="tags"><span class="tag jpg">JPG</span><span class="tag pdf">PDF</span><span class="tag xls">EXCEL</span></div>
-          <div class="open">Open tool <span class="arrow">&rarr;</span></div>
-        </div>
-      </a>
-
-      <a class="card" data-feature="shift_report" href="Shift_Report.html">
-        <div class="card-top">
-          <div class="icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
-          </div>
-          <div>
-            <h2>Daily Shift Report</h2>
-            <p class="sub">Operations &amp; Equipment Log</p>
-          </div>
-        </div>
-        <p class="desc">Record the shift&rsquo;s production, dispatch and equipment status, including stoppages and handover instructions.</p>
-        <ul class="points">
-          <li>SM &amp; ROM production, OB excavation and dumping</li>
-          <li>Crusher, dispatch, dewatering and blasting details</li>
-          <li>Stoppage / breakdown log with timings</li>
-        </ul>
-        <div class="card-foot">
-          <div class="tags"><span class="tag jpg">JPG</span><span class="tag pdf">PDF</span></div>
-          <div class="open">Open tool <span class="arrow">&rarr;</span></div>
-        </div>
-      </a>
-
-      <a class="card" data-feature="telephone_directory" href="Telephone_Directory.html">
-        <div class="card-top">
-          <div class="icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.69 2.81a2 2 0 0 1-.45 2.11L8.1 9.9a16 16 0 0 0 6 6l1.26-1.26a2 2 0 0 1 2.11-.45c.9.33 1.85.56 2.81.69A2 2 0 0 1 22 16.92z"/></svg>
-          </div>
-          <div>
-            <h2>Telephone Directory</h2>
-            <p class="sub">DVC &amp; DML Contacts</p>
-          </div>
-        </div>
-        <p class="desc">Every contact at the mine, grouped by section, ready to print or save to a phone.</p>
-        <ul class="points">
-          <li>DVC and Develecto Mining Limited contacts</li>
-          <li>Add, edit or remove entries in place</li>
-          <li>Download as PDF or as a .vcf contact file</li>
-        </ul>
-        <div class="card-foot">
-          <div class="tags"><span class="tag pdf">PDF</span><span class="tag">VCF</span></div>
-          <div class="open">Open tool <span class="arrow">&rarr;</span></div>
-        </div>
-      </a>
-
-    </div>
+  <div class="h-now">
+    <span class="h-now__date" id="today">&mdash;</span>
+    <span class="h-now__shift" id="nowShift"></span>
   </div>
+
+  <div id="accessNote"></div>
+
+  <div class="h-grid">
+
+    <a class="card" data-feature="attendance" href="Attendance.html">
+      <span class="icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M17 11l2 2 4-4"/></svg>
+      </span>
+      <span class="body">
+        <h2>Shift Attendance</h2>
+        <span class="desc">Who is in and who is out, for one date and shift</span>
+        <span class="tags"><span class="tag">JPG</span></span>
+      </span>
+      <span class="open" aria-hidden="true">&rsaquo;</span>
+    </a>
+
+    <a class="card" data-feature="manpower_intimation" href="Manpower_Intimation.html">
+      <span class="icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      </span>
+      <span class="body">
+        <h2>Manpower Intimation</h2>
+        <span class="desc">Planned deployment by location, for the whole day</span>
+        <span class="tags"><span class="tag">JPG</span><span class="tag">PDF</span><span class="tag">EXCEL</span></span>
+      </span>
+      <span class="open" aria-hidden="true">&rsaquo;</span>
+    </a>
+
+    <a class="card" data-feature="shift_report" href="Shift_Report.html">
+      <span class="icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
+      </span>
+      <span class="body">
+        <h2>Daily Shift Report</h2>
+        <span class="desc">Production, equipment, stoppages and handover</span>
+        <span class="tags"><span class="tag">JPG</span><span class="tag">PDF</span></span>
+      </span>
+      <span class="open" aria-hidden="true">&rsaquo;</span>
+    </a>
+
+    <a class="card" data-feature="telephone_directory" href="Telephone_Directory.html">
+      <span class="icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.69 2.81a2 2 0 0 1-.45 2.11L8.1 9.9a16 16 0 0 0 6 6l1.26-1.26a2 2 0 0 1 2.11-.45c.9.33 1.85.56 2.81.69A2 2 0 0 1 22 16.92z"/></svg>
+      </span>
+      <span class="body">
+        <h2>Telephone Directory</h2>
+        <span class="desc">Every contact at the mine, grouped by section</span>
+        <span class="tags"><span class="tag">PDF</span><span class="tag">VCF</span></span>
+      </span>
+      <span class="open" aria-hidden="true">&rsaquo;</span>
+    </a>
+
+  </div>
+
+  <div class="h-foot">
+    <span>Tubed Coal Mine &middot; Daily Reporting</span>
+    <span>Reports are generated in your browser.</span>
+  </div>
+
 </main>
 
-<footer>
-  <div class="footer-inner">
-    <div>Tubed Coal Mine &middot; Daily Reporting</div>
-    <div>Reports are generated in your browser &mdash; nothing is uploaded.</div>
-  </div>
-</footer>
-
 <script>
+  /* Today and the shift running right now. Most visits are to file something
+     for the shift in progress, so stating it saves a decision. */
   (function () {
+    var now = new Date();
     var el = document.getElementById('today');
     try {
-      el.textContent = new Date().toLocaleDateString('en-GB', {
+      el.textContent = now.toLocaleDateString('en-GB', {
         weekday: 'long', day: '2-digit', month: 'short', year: 'numeric'
       });
     } catch (e) {
-      el.textContent = new Date().toDateString();
+      el.textContent = now.toDateString();
     }
+
+    var h = now.getHours();
+    var shift = h >= 6 && h < 14 ? ['A', '06:00-14:00']
+              : h >= 14 && h < 22 ? ['B', '14:00-22:00']
+                                  : ['C', '22:00-06:00'];
+    document.getElementById('nowShift').textContent =
+      'Shift ' + shift[0] + ' · ' + shift[1];
   })();
 </script>
 
-
 <script>
-  /* Cards the account has no access to are shown locked rather than hidden,
+  /* Tools the account has no access to are shown locked rather than hidden,
      so everyone can see what the organisation's plan includes. */
   document.addEventListener("session:ready", function (e) {
     var granted = {};
@@ -360,22 +192,22 @@
 
     document.querySelectorAll(".card[data-feature]").forEach(function (card) {
       if (granted[card.dataset.feature]) return;
-      card.style.opacity = ".55";
-      card.style.pointerEvents = "none";
+      card.classList.add("is-locked");
       card.setAttribute("aria-disabled", "true");
       var open = card.querySelector(".open");
-      if (open) open.innerHTML = "\uD83D\uDD12 No access";
+      if (open) open.textContent = "🔒";
     });
 
     var access = e.detail.access || {};
     if (access.reason === "trial") {
-      var note = document.createElement("p");
-      note.className = "section-label";
-      note.style.cssText = "color:#92400e;background:#fef3c7;border-radius:5px;padding:9px 13px;text-transform:none;letter-spacing:0;font-size:13px;font-weight:600;";
-      note.textContent = "Free trial \u2014 " + access.days_left +
-        " days left. Your administrator can subscribe from the admin console.";
-      var wrap = document.querySelector(".wrap");
-      if (wrap) wrap.insertBefore(note, wrap.firstChild);
+      var box = document.getElementById("accessNote");
+      if (!box) return;
+      box.innerHTML =
+        '<div class="t-card" style="border-color:var(--t-warn-line);background:var(--t-warn-bg)">' +
+        '<div class="t-card__body" style="padding:var(--t-sp-3) var(--t-sp-4);' +
+        'font-size:13px;font-weight:600;color:var(--t-warn)">' +
+        'Free trial — ' + access.days_left + ' days left. ' +
+        'Your administrator can subscribe from the admin console.</div></div>';
     }
   });
 </script>

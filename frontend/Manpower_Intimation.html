@@ -20,59 +20,15 @@
     --border:#B0B0B0;
   }
   *{box-sizing:border-box;}
-  body{
+
+  /* #report is captured by html2canvas and sent to management, so its pixels
+     must not move. It used to take its font and colour by inheritance from the
+     page; now it states them itself, and the chrome around it is free to
+     change. If you touch these two lines, re-run the export pixel diff. */
+  #report{
     font-family: Arial, Helvetica, sans-serif;
-    background:#e9edf2;
-    margin:0;
-    padding:24px;
     color:#222;
   }
-  .toolbar{
-    max-width:1100px;
-    margin:0 auto 16px auto;
-    display:flex;
-    flex-wrap:wrap;
-    gap:10px;
-    align-items:center;
-    justify-content:space-between;
-    background:#fff;
-    padding:14px 18px;
-    border-radius:8px;
-    box-shadow:0 1px 4px rgba(0,0,0,0.12);
-  }
-  .toolbar .left{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
-  .toolbar label{font-weight:bold;font-size:14px;}
-  .toolbar input[type=date]{
-    font-size:15px;
-    font-weight:bold;
-    color:#CC0000;
-    background:var(--gold);
-    border:1px solid var(--border);
-    border-radius:4px;
-    padding:6px 8px;
-  }
-  .btn{
-    border:none;
-    border-radius:4px;
-    padding:9px 16px;
-    font-size:13px;
-    font-weight:bold;
-    color:#fff;
-    cursor:pointer;
-    transition:opacity .15s;
-  }
-  .btn:hover{opacity:.87;}
-  .btn-jpg{background:#2E7D32;}
-  .btn-pdf{background:#C62828;}
-  .btn-xlsx{background:#1565C0;}
-  .hint{
-    max-width:1100px;
-    margin:0 auto 14px auto;
-    font-size:12px;
-    color:#666;
-    font-style:italic;
-  }
-
   #report{
     width:1100px;
     margin:0 auto;
@@ -177,78 +133,79 @@
     text-align:center;
     padding-top:12px;
   }
-  [contenteditable="true"]:hover{
+  #report [contenteditable="true"]:hover{
     background:#fffde7;
     cursor:text;
   }
   /* The report is always laid out at its full desktop width (1100px), so the
      JPG/PDF come out the same size from a phone as from a PC; small screens
      just scale the view down. */
-  /* crew selector tiles */
-  .crew-tiles{
-    max-width:1100px; margin:0 auto 14px auto;
-    display:grid; grid-template-columns:repeat(3,1fr); gap:10px;
-  }
-  .crew-tile{
-    background:#fff; border:1px solid #cfd8e3; border-top:3px solid #cfd8e3;
-    border-radius:8px; padding:11px 14px; cursor:pointer; text-align:left;
-    font-family:inherit; color:#222; transition:.15s;
-    box-shadow:0 1px 4px rgba(0,0,0,.08);
-  }
-  .crew-tile:hover{ border-color:#9fb3cd; box-shadow:0 2px 8px rgba(0,0,0,.14); }
-  .crew-tile .ct-name{ display:block; font-size:14.5px; font-weight:bold; color:var(--navy); }
-  .crew-tile .ct-meta{ display:block; margin-top:3px; font-size:11.5px; color:#6b7684; }
-  .crew-tile.active{
-    border-color:var(--navy); border-top-color:var(--navy);
-    background:#f3f7fd; box-shadow:0 3px 10px rgba(31,56,100,.18);
-  }
-  .crew-tile.active .ct-meta{ color:#44566e; }
+  /* ── chrome ────────────────────────────────────────────────────────────
+     Everything from here styles the page around the sheet; the sheet's own
+     rules are above and are deliberately left alone. */
 
+  .m-day { font-size: 13px; color: var(--t-ink-faint); font-weight: 600; white-space: nowrap; }
+
+  /* The report keeps its full 1100px layout and is only scaled for viewing,
+     so the JPG and PDF come out the same size from a phone as from a PC. */
   .report-wrap{ overflow-x:auto; }
   .report-scaler{ width:1100px; transform-origin:top left; margin:0 auto; }
-  .fit-note{ display:none; max-width:1100px; margin:0 auto 8px; font-size:12px; color:#667; font-style:italic; }
 
-  @media (max-width:900px){
-    .crew-tiles{ grid-template-columns:1fr; gap:8px; }
-    body{ padding:12px; }
-    .toolbar{ flex-direction:column; align-items:stretch; gap:8px; }
-    .toolbar .left,.toolbar .right{ width:100%; }
-    .toolbar .right{ display:grid !important; grid-template-columns:1fr 1fr 1fr; gap:8px; }
-    .toolbar .btn{ width:100%; padding:11px 8px; }
-    .toolbar input[type=date]{ width:100%; font-size:16px; }
-    .fit-note{ display:block; }
-  }
-  @media (max-width:520px){
-    .toolbar .right{ grid-template-columns:1fr; }
-  }
+  .m-formats { display: grid; gap: var(--t-sp-2); grid-template-columns: 1fr 1fr; }
+  @media (max-width: 480px) { .m-formats { grid-template-columns: 1fr; } }
 </style>
+<link rel="stylesheet" href="app/ui.css">
 <script src="app/session.js" data-feature="manpower_intimation"></script>
 <script src="app/share.js"></script>
 <script src="app/records.js"></script>
 </head>
-<body>
+<body class="t-app t-app--bar">
 
-  <div class="crew-tiles no-print" id="crewTiles"></div>
-
-  <div class="toolbar">
-    <div class="left">
-      <label for="datePick">SELECT DATE:</label>
-      <input type="date" id="datePick">
-      <span id="dayLabel" style="font-size:13px;color:#444;"></span>
+<header class="t-head no-print">
+  <div class="t-head__in">
+    <div>
+      <h1 class="t-head__title">Manpower Intimation</h1>
+      <p class="t-head__sub">Planned deployment for the day</p>
     </div>
-    <div class="right" style="display:flex;gap:8px;flex-wrap:wrap;">
-      <button class="btn btn-jpg" id="dlJpgBtn" onclick="downloadJPG()">⬇ Save &amp; Download JPG</button>
-      <button class="btn wa-btn" id="waBtn" onclick="shareJPG()"><span data-wa-icon></span>Save &amp; Share on WhatsApp</button>
-      <button class="btn btn-pdf" id="dlPdfBtn" onclick="downloadPDF()">⬇ Download PDF</button>
-      <button class="btn btn-xlsx" onclick="downloadXLSX()">⬇ Download Excel</button>
+    <span class="t-head__grow"></span>
+    <div class="t-keys">
+      <label class="t-key"><span>Date</span><input type="date" id="datePick"></label>
+      <span class="m-day" id="dayLabel"></span>
     </div>
   </div>
-  <div class="hint">Any name / designation / total in the report below can be clicked and edited directly before you export it (e.g. to add a last-minute change). Editing here does not change the source roster data.</div>
+</header>
 
-  <div id="records-bar" class="no-print"></div>
-  <p class="fit-note">Report shown scaled to fit — the downloaded JPG/PDF are always full desktop size.</p>
-  <div class="report-wrap">
-  <div class="report-scaler" id="reportScaler">
+<main class="t-wrap">
+
+  <!-- Whose roster the day is read from. One tap, and always visible. -->
+  <div class="t-tabs no-print" id="crewTiles" role="tablist" aria-label="Crew"></div>
+
+  <!-- The sheet is laid out at 1100px and scaled down to fit, which on a phone
+       leaves it unreadable. These six figures are the ones anyone actually
+       checks before sending, so they are repeated here at a legible size. -->
+  <div class="t-stats no-print" style="margin-top:var(--t-sp-4)">
+    <div class="t-stat"><b id="ms-total">0</b><span>Total</span></div>
+    <div class="t-stat"><b id="ms-a">0</b><span>Shift A</span></div>
+    <div class="t-stat"><b id="ms-b">0</b><span>Shift B</span></div>
+    <div class="t-stat"><b id="ms-c">0</b><span>Shift C</span></div>
+    <div class="t-stat"><b id="ms-g">0</b><span>Gen. shift</span></div>
+    <div class="t-stat"><b id="ms-off">0</b><span>Off / rest</span></div>
+  </div>
+
+  <div id="records-bar" class="no-print" style="margin-top:var(--t-sp-4)"></div>
+
+  <section class="t-card">
+    <div class="t-card__head">
+      <div>
+        <h2 class="t-card__title">Sheet preview</h2>
+        <p class="t-card__hint">Exactly what is downloaded and sent. Any name, designation
+          or total can be tapped and corrected here first &mdash; the roster itself is
+          not changed.</p>
+      </div>
+    </div>
+    <div class="t-sheet">
+      <div class="report-wrap">
+      <div class="report-scaler" id="reportScaler">
   <div id="report">
     <div class="title-bar" contenteditable="true">MANPOWER INTIMATION</div>
     <div class="subtitle" id="subtitleLine">PLANNED MANPOWER DEPLOYMENT&nbsp;&nbsp;|&nbsp;&nbsp;DATE: 04/09/2026 (Friday)</div>
@@ -303,9 +260,35 @@
 
     <div class="footnote" id="dutyNote" style="display:none;"></div>
 
+      </div>
+      </div>
+      </div>
+    </div>
+
+    <details class="t-more no-print">
+      <summary>Other formats</summary>
+      <div class="t-more__body">
+        <div class="m-formats">
+          <button type="button" class="t-btn" id="dlPdfBtn" onclick="downloadPDF()">Download PDF</button>
+          <button type="button" class="t-btn" onclick="downloadXLSX()">Download Excel</button>
+        </div>
+      </div>
+    </details>
+  </section>
+
+</main>
+
+<!-- The two things anyone came here to do. PDF and Excel are real but rare,
+     so they sit in the disclosure above instead of competing for the thumb. -->
+<div class="t-actions no-print">
+  <div class="t-actions__in">
+    <button type="button" class="t-btn t-btn--wa" id="waBtn" onclick="shareJPG()">
+      <span data-wa-icon></span>Save &amp; share on WhatsApp</button>
+    <button type="button" class="t-btn t-btn--primary t-btn--icon" id="dlJpgBtn"
+            onclick="downloadJPG()" aria-label="Save and download as JPG"
+            title="Save and download JPG">&#11015;</button>
   </div>
-  </div>
-  </div>
+</div>
 
 <script>
 /* Three crews work the mine: DVC staff, Home Guards and Drivers. The tiles
@@ -332,11 +315,14 @@ function buildCrewTiles(){
     const r = c.dateRange();
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'crew-tile' + (c.id === CREW.id ? ' active' : '');
+    b.className = 't-tab';
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', String(c.id === CREW.id));
     b.onclick = function(){ selectCrew(c.id); };
-    b.innerHTML = '<span class="ct-name">' + c.label + '</span>' +
-                  '<span class="ct-meta">' + c.employees().length + ' persons &middot; ' +
-                  c.sections.length + ' locations<br>roster ' + fmtShort(r.from) + ' – ' + fmtShort(r.to) + '</span>';
+    b.innerHTML = '<b>' + c.label + '</b>' +
+                  '<span>' + c.employees().length + ' persons &middot; ' +
+                  c.sections.length + ' locations &middot; ' +
+                  fmtShort(r.from) + ' – ' + fmtShort(r.to) + '</span>';
     box.appendChild(b);
   });
 }
@@ -374,6 +360,11 @@ function buildReport(dateIso){
   const {display, day} = fmtDate(dateIso);
   document.getElementById('subtitleLine').innerHTML =
     CREW.reportTitle+'&nbsp;&nbsp;|&nbsp;&nbsp;DATE: '+display+' ('+day+')';
+
+  /* Sunday and holiday rosters differ, so the weekday belongs next to the date
+     picker and not only buried in the scaled-down sheet. */
+  const dayOut = document.getElementById('dayLabel');
+  if (dayOut) dayOut.textContent = day;
 
   if(!shiftArr){
     const r = CREW.dateRange();
@@ -446,6 +437,7 @@ function buildReport(dateIso){
   document.getElementById('qvG').textContent = totals['G.S'];
   document.getElementById('qvOFF').textContent = totals.OFF;
   document.getElementById('qvTOTAL').textContent = headcount;
+  syncStatStrip();
 
   const note = document.getElementById('dutyNote');
   note.textContent = doubled
@@ -532,6 +524,21 @@ function captureDesktop(){
     windowWidth: 1300, scrollX: 0, scrollY: 0
   }).finally(()=>{ scaler.style.transform = had; fitReport(); });
 }
+
+/* The strip above the sheet repeats the quick-view row at a size a phone can
+   read. The quick-view cells stay authoritative -- they are editable, and an
+   edit there has to show up here too, which is why this also runs on input. */
+function syncStatStrip(){
+  const pairs = { 'ms-total':'qvTOTAL', 'ms-a':'qvA', 'ms-b':'qvB',
+                  'ms-c':'qvC', 'ms-g':'qvG', 'ms-off':'qvOFF' };
+  Object.keys(pairs).forEach(function(id){
+    const out = document.getElementById(id), src = document.getElementById(pairs[id]);
+    if (out && src) out.textContent = src.textContent.trim() || '0';
+  });
+}
+document.addEventListener('input', function(e){
+  if (e.target && e.target.id && /^qv/.test(e.target.id)) syncStatStrip();
+});
 
 /* Scale the fixed-width report to whatever room the screen gives it. */
 function fitReport(){

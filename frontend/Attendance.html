@@ -11,54 +11,70 @@
 
 <style>
   * { box-sizing: border-box; }
-  body {
-    margin: 0; padding: 12px;
-    background-color: #eceff1;
+
+  /* The sheet below is captured by html2canvas and sent to management, so its
+     pixels must not move. It used to inherit its font and colour from the page body,
+     which made every chrome change a risk; declaring them here cuts that tie. */
+  #attendance-card {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
     color: #212121;
   }
-  .controls-panel {
-    background: #ffffff; border-radius: 8px; padding: 16px; margin-bottom: 16px; box-shadow: 0 2px 6px rgba(0,0,0,0.1);
-  }
-  .controls-panel h3 { margin: 0 0 12px 0; color: #0b3c68; font-size: 17px; }
-  .form-group { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
-  .form-item { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-  select, input[type="date"], input[type="text"] { max-width: 100%; }
-  label { font-size: 13px; font-weight: 600; color: #37474f; }
-  select, input[type="date"], input[type="text"] {
-    padding: 8px 10px; border: 1px solid #b0bec5; border-radius: 4px; font-size: 14px; background: #fff;
-  }
-  .btn-download {
-    width: 100%; padding: 12px; background-color: #0b3c68; color: #ffffff; font-size: 15px; font-weight: 700;
-    border: none; border-radius: 6px; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.2); margin-top: 10px;
-  }
-  .btn-download:active { background-color: #072541; }
-  .export-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
-  .export-row .btn-download { flex: 1 1 230px; width: auto; margin-top: 0; }
-  .btn-add {
-    background-color: #2e7d32; color: #fff; font-weight: bold; border: none; padding: 8px 12px; border-radius: 4px; cursor: pointer; height: 100%;
-  }
-  .btn-add:active { background-color: #1b5e20; }
-  .preview-container { overflow-x: auto; background: #ffffff; padding: 8px; border-radius: 8px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
 
-  /* The sheet always keeps its full desktop width (1000px) so the saved JPG is
-     identical from a phone or a PC; on a narrow screen it is only scaled for viewing. */
+  /* ── the roster list: the real editing surface, built for a phone ────── */
+  .t-list { display: flex; flex-direction: column; }
+  .t-person {
+    display: grid; grid-template-columns: 1fr auto;
+    gap: 6px var(--t-sp-3); align-items: center;
+    padding: var(--t-sp-3) var(--t-sp-4);
+    border-bottom: 1px solid var(--t-line-soft);
+  }
+  .t-person:last-child { border-bottom: 0; }
+  .t-person--absent { background: var(--t-no-bg); }
+  .t-person__who  { min-width: 0; }
+  .t-person__name { font-size: 15px; font-weight: 650; line-height: 1.3; }
+  .t-person__meta { font-size: 12px; color: var(--t-ink-faint); margin-top: 3px; }
+  .t-group {
+    position: sticky; top: 0; z-index: 2;
+    display: flex; align-items: center; gap: var(--t-sp-2);
+    background: var(--t-surface-2);
+    border-top: 1px solid var(--t-line); border-bottom: 1px solid var(--t-line);
+    padding: 7px var(--t-sp-4);
+    font-size: 10.5px; font-weight: 700; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--t-ink-soft);
+  }
+  .t-group span {
+    font-size: 10.5px; letter-spacing: 0; color: var(--t-ink-faint);
+    background: var(--t-surface); border: 1px solid var(--t-line);
+    border-radius: var(--t-r-pill); padding: 1px 7px;
+  }
+  .t-person__right { display: flex; align-items: center; gap: var(--t-sp-2); }
+  .t-person__why   { grid-column: 1 / -1; }
+  /* Destructive, and it sits next to Absent. Separated by a rule and set in
+     the faint ink so it is never the thing a tired thumb lands on first. */
+  .t-person__x {
+    background: none; border: 0; border-left: 1px solid var(--t-line-soft);
+    color: var(--t-ink-faint); font-size: 22px; cursor: pointer;
+    padding: 6px 2px 8px 10px; margin-left: 2px; line-height: 1;
+  }
+  .t-person__x:hover { color: var(--t-no); background: var(--t-no-bg); }
+  .t-added {
+    font-size: 9.5px; font-weight: 700; letter-spacing: .05em; color: #b3261e;
+    background: #ffe2e0; border-radius: 3px; padding: 1px 5px; margin-left: 6px;
+    vertical-align: 1px;
+  }
+  .t-sep { border-top: 1px solid var(--t-line-soft); margin: var(--t-sp-4) 0; }
+
+  /* The preview keeps its full 1000px width and is only scaled for viewing,
+     so the saved JPG is identical from a phone or a PC. */
   .card-scaler { width: 1000px; transform-origin: top left; }
-  .fit-note { display: none; font-size: 11.5px; color: #78909c; margin: 0 0 6px; font-style: italic; }
 
   @media (max-width: 760px) {
-    body { padding: 8px; }
-    .controls-panel { padding: 12px; }
-    .controls-panel h3 { font-size: 16px; }
-    .form-group { gap: 9px; margin-bottom: 11px; }
-    .form-item { flex: 1 1 100% !important; }
-    select, input[type="date"], input[type="text"] { font-size: 16px; }
-    .btn-add, .btn-remove-section { width: 100%; padding: 11px 12px; }
-    .btn-download { padding: 14px; font-size: 16px; }
-    .preview-container { padding: 6px; }
-    .fit-note { display: block; }
+    .t-person { padding: var(--t-sp-3); }
+    .t-group  { padding-left: var(--t-sp-3); padding-right: var(--t-sp-3); }
+    /* Buying back width for the name, which matters more than button padding. */
+    .t-person__right .t-seg button { padding: 8px 9px; font-size: 12.5px; }
   }
-  
+
   #attendance-card { width: 1000px; background: #ffffff; border: 2px solid #003366; margin: 0 auto; }
   .card-header { background-color: #0b3c68; color: #ffffff; text-align: center; font-size: 18px; font-weight: 700; padding: 10px 4px; letter-spacing: 0.5px; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
@@ -112,91 +128,113 @@
   .card-footer { background-color: #dce6f1; color: #0b3c68; text-align: center; font-weight: 700; font-size: 13.5px; padding: 7px 0; border-top: 1px solid #b9cde5; }
   .extra-badge { font-size: 10px; color: #d32f2f; font-weight: bold; background: #ffcdd2; padding: 1px 4px; border-radius: 3px; margin-left: 4px; }
 </style>
+<link rel="stylesheet" href="app/ui.css">
 <script src="app/session.js" data-feature="attendance"></script>
 <script src="app/share.js"></script>
 <script src="app/records.js"></script>
 </head>
-<body>
+<body class="t-app t-app--bar">
 
-<div class="controls-panel">
-  <h3>Tubed Coal Mines - Attendance</h3>
-  <div class="form-group">
-    <div class="form-item">
-      <label for="report-date">Date:</label>
-      <input type="date" id="report-date">
+<header class="t-head">
+  <div class="t-head__in">
+    <div>
+      <h1 class="t-head__title">Shift Attendance</h1>
+      <p class="t-head__sub">Tubed Coal Mines</p>
     </div>
-    <div class="form-item">
-      <label for="report-shift">Shift:</label>
-      <select id="report-shift">
-        <option value="A">Shift A (06:00 AM - 02:00 PM)</option>
-        <option value="B">Shift B (02:00 PM - 10:00 PM)</option>
-        <option value="C" selected>Shift C (10:00 PM - 06:00 AM)</option>
-        <option value="G.S">General Shift (G.S)</option>
-      </select>
+    <span class="t-head__grow"></span>
+    <div class="t-keys">
+      <label class="t-key"><span>Date</span><input type="date" id="report-date"></label>
+      <label class="t-key"><span>Shift</span><select id="report-shift">
+        <option value="A">A &middot; 06:00&ndash;14:00</option>
+        <option value="B">B &middot; 14:00&ndash;22:00</option>
+        <option value="C" selected>C &middot; 22:00&ndash;06:00</option>
+        <option value="G.S">General shift</option>
+      </select></label>
     </div>
   </div>
-  
-  <div class="form-group" style="border-top: 1px solid #eceff1; padding-top: 12px; align-items: flex-end;">
-    <div class="form-item" style="flex: 1 1 200px;">
-      <label for="extra-employee">Add Extra Employee (Swap / OT):</label>
-      <select id="extra-employee">
-        <option value="">-- Select Employee --</option>
-      </select>
-    </div>
-    <div class="form-item" style="flex: 0 0 80px;">
-      <button class="btn-add" onclick="addExtraEmployee()">+ Add</button>
-    </div>
+</header>
+
+<main class="t-wrap">
+
+  <div class="t-stats">
+    <div class="t-stat"><b id="st-total">0</b><span>On duty</span></div>
+    <div class="t-stat t-stat--ok"><b id="st-present">0</b><span>Present</span></div>
+    <div class="t-stat t-stat--no"><b id="st-absent">0</b><span>Absent</span></div>
   </div>
 
-  <div class="form-group" style="border-top: 1px solid #eceff1; padding-top: 12px; align-items: flex-end;">
-    <div class="form-item" style="flex: 1 1 100%; margin-bottom: 2px;">
-      <label style="color:#0b3c68; font-size:13.5px;">Add New Person (not in the list):</label>
+  <section class="t-card" style="margin-top:var(--t-sp-4)">
+    <div class="t-card__head">
+      <div style="min-width:0">
+        <h2 class="t-card__title">Mark attendance</h2>
+        <p class="t-card__hint">Everyone starts present. Mark only who is out.</p>
+      </div>
+      <span class="t-head__grow"></span>
+      <button type="button" class="t-btn t-btn--sm t-btn--ghost" onclick="markAll('Present')">Reset all</button>
     </div>
-    <div class="form-item" style="flex: 1 1 170px;">
-      <label for="new-section">Section:</label>
-      <input type="text" id="new-section" list="section-list" placeholder="e.g. MINES">
-      <datalist id="section-list"></datalist>
-    </div>
-    <div class="form-item" style="flex: 1 1 170px;">
-      <label for="new-name">Employee Name:</label>
-      <input type="text" id="new-name" placeholder="Full name">
-    </div>
-    <div class="form-item" style="flex: 1 1 150px;">
-      <label for="new-desig">Designation:</label>
-      <input type="text" id="new-desig" placeholder="e.g. Overman">
-    </div>
-    <div class="form-item" style="flex: 0 0 110px;">
-      <button class="btn-add" onclick="addNewPerson()">+ Add Person</button>
-    </div>
-  </div>
 
-  <div class="form-group" style="border-top: 1px solid #eceff1; padding-top: 12px; align-items: flex-end;">
-    <div class="form-item" style="flex: 1 1 200px;">
-      <label for="remove-section">Remove a Section (deletes all its rows):</label>
-      <select id="remove-section">
-        <option value="">-- Select Section --</option>
-      </select>
-    </div>
-    <div class="form-item" style="flex: 0 0 130px;">
-      <button class="btn-remove-section" onclick="removeSection()">Remove Section</button>
-    </div>
-  </div>
+    <div class="t-list" id="att-list"></div>
 
-  <div style="font-size:12px; color:#607d8b; margin-top:10px; font-style:italic;">
-    Tip: click the &#10006; at the end of any row to remove that person. Section, name, designation and reason can be
-    edited directly in the sheet below. Changing the date or shift reloads the roster and clears these edits.
-  </div>
+    <details class="t-more">
+      <summary>Add someone, or remove a section</summary>
+      <div class="t-more__body">
 
-  <div class="export-row">
-    <button class="btn-download" id="dlBtn" onclick="saveAttendanceJPG()">&#11015; Save &amp; Download JPG</button>
-    <button class="btn-download wa-btn" id="waBtn" onclick="shareAttendanceJPG()"><span data-wa-icon></span>Save &amp; Share on WhatsApp</button>
-  </div>
+        <div class="t-grid t-grid--auto" style="align-items:end">
+          <div class="t-field">
+            <label class="t-label" for="extra-employee">Extra employee (swap / OT)</label>
+            <select class="t-select" id="extra-employee">
+              <option value="">Select employee</option>
+            </select>
+          </div>
+          <button type="button" class="t-btn" onclick="addExtraEmployee()">Add to sheet</button>
+        </div>
+
+        <div class="t-sep"></div>
+
+        <p class="t-label" style="margin:0 0 var(--t-sp-2)">Someone not on the roster</p>
+        <div class="t-grid t-grid--auto" style="align-items:end">
+          <div class="t-field">
+            <label class="t-label" for="new-section">Section</label>
+            <input class="t-input" type="text" id="new-section" list="section-list" placeholder="MINES">
+            <datalist id="section-list"></datalist>
+          </div>
+          <div class="t-field">
+            <label class="t-label" for="new-name">Name</label>
+            <input class="t-input" type="text" id="new-name" placeholder="Full name">
+          </div>
+          <div class="t-field">
+            <label class="t-label" for="new-desig">Designation</label>
+            <input class="t-input" type="text" id="new-desig" placeholder="Overman">
+          </div>
+          <button type="button" class="t-btn" onclick="addNewPerson()">Add person</button>
+        </div>
+
+        <div class="t-sep"></div>
+
+        <div class="t-grid t-grid--auto" style="align-items:end">
+          <div class="t-field">
+            <label class="t-label" for="remove-section">Remove a whole section</label>
+            <select class="t-select" id="remove-section">
+              <option value="">Select section</option>
+            </select>
+          </div>
+          <button type="button" class="t-btn t-btn--danger" onclick="removeSection()">Remove section</button>
+        </div>
+
+      </div>
+    </details>
+  </section>
+
   <div id="records-bar" class="no-print"></div>
-</div>
 
-<p class="fit-note">Sheet shown scaled to fit — the downloaded JPG is always full desktop size.</p>
-<div class="preview-container">
-  <div class="card-scaler" id="card-scaler">
+  <section class="t-card">
+    <div class="t-card__head">
+      <div>
+        <h2 class="t-card__title">Sheet preview</h2>
+        <p class="t-card__hint">Exactly what is downloaded and sent on WhatsApp</p>
+      </div>
+    </div>
+    <div class="t-sheet">
+      <div class="card-scaler" id="card-scaler">
   <div id="attendance-card">
     <div class="card-header" id="header-text">ON DUTY | 05/09/2026 | NIGHT SHIFT C – ATTENDANCE STATUS</div>
     <table>
@@ -216,6 +254,16 @@
     </table>
     <div class="card-footer" id="footer-summary">SUMMARY: Total = 0 | ✔ Present = 0 | ✖ Absent = 0</div>
   </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div class="t-actions">
+  <div class="t-actions__in">
+    <button type="button" class="t-btn t-btn--wa" id="waBtn" onclick="shareAttendanceJPG()"><span data-wa-icon></span>Save &amp; share on WhatsApp</button>
+    <button type="button" class="t-btn t-btn--primary t-btn--icon" id="dlBtn" onclick="saveAttendanceJPG()" title="Save &amp; download JPG" aria-label="Save and download JPG">&#11015;</button>
   </div>
 </div>
 
@@ -544,6 +592,7 @@ function calculateSummary() {
   });
   const total = present + absent;
   document.getElementById("footer-summary").innerHTML = `SUMMARY: Total = ${total} | &#10004; Present = ${present} | &#10008; Absent = ${absent}`;
+  syncStats();
 }
 
 /* ─────────────────────── the saved record ───────────────────────────────────
@@ -679,6 +728,170 @@ function shareAttendanceJPG() {
 }
 
 /* Scale the fixed-width sheet down to whatever room the screen gives it. */
+/* ─────────────────────── the roster list ────────────────────────────────
+   The sheet is 1000px wide, which is unusable on the phone these reports are
+   actually filled on. This list is the editing surface; the sheet stays the
+   single source of truth, so export, saving and the stored record format are
+   all untouched. The list reads from the sheet's rows and writes back into
+   them through the same handlers the sheet itself uses.
+
+   Row cells, in order: 0 section, 1 shift, 2 name, 3 designation,
+   4 status (select + the static .status-print used in the image),
+   5 reason (.remark-box), 6 remove button.                                  */
+
+function escText(t) {
+  return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+  });
+}
+
+function peopleRows() {
+  return Array.from(document.querySelectorAll("#roster-tbody tr"));
+}
+
+function personName(tr) {
+  const cell = tr.cells[2].cloneNode(true);        // clone so the sheet is untouched
+  const badge = cell.querySelector(".extra-badge");
+  const added = !!badge;
+  if (badge) badge.remove();
+  return { name: cell.textContent.trim(), added: added };
+}
+
+function buildPerson(tr) {
+  const sel = tr.querySelector(".status-select");
+  const absent = sel && sel.value === "Absent";
+  const who = personName(tr);
+  const box = tr.querySelector(".remark-box");
+
+  const el = document.createElement("div");
+  el.className = "t-person" + (absent ? " t-person--absent" : "");
+  el.innerHTML =
+    '<div class="t-person__who">' +
+      '<div class="t-person__name">' + escText(who.name) +
+        (who.added ? '<span class="t-added">ADDED</span>' : '') + '</div>' +
+      '<div class="t-person__meta">' + escText(tr.cells[3].textContent.trim()) + '</div>' +
+    '</div>' +
+    '<div class="t-person__right">' +
+      '<div class="t-seg" role="group" aria-label="Attendance status">' +
+        '<button type="button" data-v="Present" aria-pressed="' + (!absent) + '">Present</button>' +
+        '<button type="button" data-v="Absent" aria-pressed="' + (!!absent) + '">Absent</button>' +
+      '</div>' +
+      '<button type="button" class="t-person__x" aria-label="Remove ' + escText(who.name) + ' from this shift">&#215;</button>' +
+    '</div>' +
+    '<div class="t-person__why"' + (absent ? '' : ' hidden') + '>' +
+      '<input class="t-input" type="text" placeholder="Reason (optional)">' +
+    '</div>';
+
+  const why = el.querySelector(".t-person__why");
+  const reason = el.querySelector(".t-person__why input");
+  reason.value = box ? box.textContent.trim() : "";
+
+  el.querySelectorAll(".t-seg button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      if (!sel) return;
+      sel.value = b.dataset.v;
+      handleStatusChange(sel);               // keeps .status-print and the footer in step
+      const nowAbsent = sel.value === "Absent";
+      el.classList.toggle("t-person--absent", nowAbsent);
+      el.querySelectorAll(".t-seg button").forEach(function (o) {
+        o.setAttribute("aria-pressed", String(o.dataset.v === sel.value));
+      });
+      why.hidden = !nowAbsent;
+      if (nowAbsent) reason.focus();
+    });
+  });
+
+  reason.addEventListener("input", function () {
+    if (!box) return;
+    box.textContent = reason.value;
+    adjustReasonWidth();
+  });
+
+  el.querySelector(".t-person__x").addEventListener("click", function () {
+    const btn = tr.querySelector(".btn-row-remove");
+    if (btn) btn.click();                    // reuses the existing confirm + cleanup
+  });
+
+  return el;
+}
+
+function renderPeople() {
+  const list = document.getElementById("att-list");
+  if (!list) return;
+  const rows = peopleRows();
+  list.innerHTML = "";
+  if (!rows.length) {
+    list.innerHTML = '<div class="t-empty">Nobody is on duty for this date and shift.</div>';
+  } else {
+    /* The sheet is kept ordered by section, so equal sections are adjacent.
+       Heading each run beats repeating the section on all forty rows, and it
+       gives back the width a long name needs on a 390px screen. */
+    const frag = document.createDocumentFragment();
+    let seen = null;
+    rows.forEach(function (tr) {
+      const sec = tr.cells[0].textContent.trim();
+      if (sec !== seen) {
+        seen = sec;
+        const n = rows.filter(function (r) {
+          return r.cells[0].textContent.trim() === sec;
+        }).length;
+        const h = document.createElement("div");
+        h.className = "t-group";
+        h.innerHTML = escText(sec) + '<span>' + n + '</span>';
+        frag.appendChild(h);
+      }
+      frag.appendChild(buildPerson(tr));
+    });
+    list.appendChild(frag);
+  }
+  syncStats();
+}
+
+function syncStats() {
+  const selects = document.querySelectorAll("#roster-tbody .status-select");
+  let present = 0, absent = 0;
+  selects.forEach(function (s) { s.value === "Absent" ? absent++ : present++; });
+  const set = function (id, n) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = n;
+  };
+  set("st-total", present + absent);
+  set("st-present", present);
+  set("st-absent", absent);
+}
+
+function markAll(value) {
+  document.querySelectorAll("#roster-tbody .status-select").forEach(function (s) {
+    if (s.value !== value) { s.value = value; handleStatusChange(s); }
+  });
+  renderPeople();
+}
+
+/* Rows are added and removed by several different paths (roster reload, extra
+   employee, new person, section removal, a saved record being applied). Watching
+   the tbody catches all of them without threading a callback through each one.
+   Only childList: setting a select's value does not mutate the DOM, so this
+   cannot loop. */
+function watchRoster() {
+  const tbody = document.getElementById("roster-tbody");
+  if (!tbody || !window.MutationObserver) return;
+  let queued = false;
+  new MutationObserver(function () {
+    if (queued) return;
+    queued = true;
+    setTimeout(function () { queued = false; renderPeople(); }, 0);
+  }).observe(tbody, { childList: true });
+
+  /* The sheet's name/section/designation cells are contenteditable, and the
+     sheet is on screen, so an edit there has to reach the list too. focusout,
+     not input: re-rendering mid-keystroke would steal the caret. */
+  tbody.addEventListener("focusout", function (e) {
+    if (e.target && e.target.classList && e.target.classList.contains("cell-edit")) {
+      renderPeople();
+    }
+  });
+}
+
 function fitPreview() {
   const scaler = document.getElementById("card-scaler");
   const card = document.getElementById("attendance-card");
@@ -710,6 +923,8 @@ window.onload = function() {
     initDropdown();
     updateRosterView();
     fitPreview();
+    watchRoster();
+    renderPeople();
 
     Records.attach({
         kind: "attendance",
