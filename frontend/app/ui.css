@@ -364,4 +364,46 @@
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
+/* ── appearance toggle (theme.js injects the button into .t-head__in) ──
+   Three states, not two: Auto is the default and following the device is the
+   right behaviour for most people, but it must be overridable — see theme.js.
+   The label is spelled out rather than left to the icon alone, because "which
+   one is this?" is not a question worth asking at the start of a night shift. */
+.t-themebtn {
+  flex: 0 0 auto;
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 34px; padding: 0 11px;
+  font: inherit; font-size: 12px; font-weight: 600; letter-spacing: .01em;
+  color: var(--t-ink-soft);
+  background: var(--t-surface-2);
+  border: 1px solid var(--t-line);
+  border-radius: var(--t-r-pill);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color .12s ease, border-color .12s ease;
+}
+.t-themebtn:hover { color: var(--t-ink); border-color: var(--t-navy-300); }
+.t-themebtn:focus-visible { outline: 2px solid var(--t-navy-500); outline-offset: 2px; }
+.t-themebtn svg { width: 15px; height: 15px; flex: 0 0 auto; }
+.t-themebtn[data-mode="light"] { color: var(--t-warn); }
+.t-themebtn[data-mode="dark"]  { color: var(--t-navy-500); }
+
+/* Pages without a header bar (login) get it as a floating control. */
+.t-themebtn--float {
+  position: fixed; top: 14px; right: 14px; z-index: 60;
+  background: var(--t-surface); box-shadow: var(--t-shadow-1);
+}
+
+/* The native date picker's glyph is drawn by the browser in a fixed dark
+   colour, which disappears against a dark chip. Scoped to .t-key so it cannot
+   reach an <input type="date"> inside a sheet. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .t-key input::-webkit-calendar-picker-indicator {
+    filter: invert(1) brightness(1.6);
+  }
+}
+:root[data-theme="dark"] .t-key input::-webkit-calendar-picker-indicator {
+  filter: invert(1) brightness(1.6);
+}
+
 @media print { .t-head, .t-actions, .t-more, .no-print { display: none !important; } }

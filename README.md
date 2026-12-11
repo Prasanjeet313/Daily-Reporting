@@ -315,6 +315,26 @@ Editable cells are stored as their own markup, so both directions pass through
 `Records.clean()`, which keeps a small tag whitelist. Without it, anything pasted
 into a cell would run for the next person to open the record — usually an admin.
 
+## Appearance, and why the sheets ignore it
+
+Every page carries a light / dark / Auto toggle (top right; Auto follows the
+device, which is the default). It is drawn by `app/theme.js`, which sets
+`data-theme` on `<html>` and stores the choice in `localStorage` under
+`tubed_theme`.
+
+It themes the screen only. The four report sheets — `#attendance-card`,
+`#report`, `#report-container`, `#directoryRoot` — are what html2canvas
+captures and what reaches management on WhatsApp, so they declare their own
+white background, ink colour and font and never follow the theme. `ui.css`
+keeps out of them by using nothing but `t-`-prefixed classes, with no bare
+element selectors and no global `*` reset.
+
+If you change `ui.css`, `theme.js` or a sheet, prove it rather than eyeball
+it: export each report twice, once with the screen light and once dark, and
+diff the two images. They must be identical, pixel for pixel. Anything else
+means a rule has leaked into a sheet and the next report sent to management
+will not look like the last one.
+
 ## Layout
 
 ```
@@ -325,6 +345,8 @@ frontend/
   Attendance.html  Manpower_Intimation.html  Shift_Report.html  Telephone_Directory.html
   roster-config.js           duty rosters — edit this when a roster changes
   roster-engine.js           turns the config into shift/rest answers for a date
+  app/ui.css                 the design system; every class is prefixed `t-`
+  app/theme.js               light / dark / follow-the-device toggle
   app/session.js             one guard script for every page
   app/share.js               Save & Download / Save & Share on WhatsApp
   app/records.js             loading, saving and auditing a report's record

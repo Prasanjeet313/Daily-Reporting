@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Administrator &mdash; Tubed Reporting</title>
 <link rel="stylesheet" href="app/ui.css">
+<script src="app/theme.js"></script>
 <style>
   /* No exported sheet on this page, so everything here is plain design-system
      markup. Two rules shaped the layout:
@@ -466,6 +467,9 @@ function boot() {
   }
   $("gate").style.display = "none";
   $("console").style.display = "block";
+  /* The console's header only exists now, so the appearance toggle moves out
+     of its floating position on the gate and into the bar. */
+  if (window.TubedTheme) window.TubedTheme.place();
   $("orgLine").textContent = s.organisation.name + " · code: " + s.organisation.code;
   refresh();
   loadPlans();
