@@ -89,6 +89,29 @@
   /* min-width, so a narrow screen scrolls the table instead of squeezing the
      columns until the row actions are clipped off the edge. */
   .tbl-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+  /* ── the roster uploader ───────────────────────────────────────────────── */
+  /* A worked example beats a paragraph: an administrator holding a roster
+     sheet can see in one glance whether theirs is the same shape. */
+  .rost-eg { overflow-x: auto; margin: var(--t-sp-3) 0; }
+  .rost-eg table { border-collapse: collapse; font-size: 12px;
+                   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .rost-eg th, .rost-eg td { border: 1px solid var(--t-line);
+                             padding: 4px 10px; text-align: center; white-space: nowrap; }
+  .rost-eg th { background: var(--t-surface-2); color: var(--t-ink-soft); font-weight: 700; }
+
+  .rost-sum { display: flex; flex-wrap: wrap; gap: var(--t-sp-4);
+              background: var(--t-surface-2); border: 1px solid var(--t-line);
+              border-radius: var(--t-r); padding: var(--t-sp-3) var(--t-sp-4);
+              margin-top: var(--t-sp-4); }
+  .rost-sum div b { display: block; font-size: 17px; font-weight: 700; line-height: 1.2; }
+  .rost-sum div span { display: block; margin-top: 2px; font-size: 10.5px; font-weight: 700;
+                       letter-spacing: .07em; text-transform: uppercase; color: var(--t-ink-faint); }
+  .rost-warn { margin-top: var(--t-sp-3); font-size: 12.5px; line-height: 1.6;
+               background: var(--t-warn-bg); color: var(--t-warn);
+               border: 1px solid var(--t-warn-line); border-radius: var(--t-r);
+               padding: 10px 12px; }
+  .rost-warn code { font-size: 12px; }
   .tbl { width: 100%; min-width: 660px; border-collapse: collapse; font-size: 13.5px; }
   .tbl th, .tbl td { border-bottom: 1px solid var(--t-line-soft);
                      padding: 11px 14px; text-align: left; vertical-align: middle; }
@@ -315,18 +338,105 @@
       <div class="t-card">
         <div class="t-card__head">
           <div>
-            <h2 class="t-card__title">Duty roster in the database</h2>
+            <h2 class="t-card__title">People and vehicles in the database</h2>
             <p class="t-card__hint" id="rosterCount"></p>
           </div>
         </div>
         <div class="t-card__body">
-          <p class="t-note">The roster lives in <code>frontend/roster-config.js</code>. Copying it
-            here lets attendance and manpower rows point at a person, which is what per-person
-            reporting needs. Run it again after a roster change &mdash; matching people are
-            updated, not duplicated.</p>
+          <p class="t-note">Two lists are kept. <b>Duty units</b> are the things a shift
+            is given to &mdash; a DVC employee by Employee ID, a home guard, or a
+            <i>vehicle</i> by its number, because the drivers&rsquo; sheet rosters the vehicle
+            and not the man. <b>People</b> are the names, designations and phone numbers;
+            a shared vehicle has two of them. Both come from
+            <code>frontend/roster-config.js</code>. Run this again when someone joins or
+            leaves &mdash; entries already here are updated, not duplicated, and anyone
+            who has gone is marked inactive rather than deleted, so old records still
+            read correctly.</p>
           <button class="t-btn t-btn--primary" id="syncBtn"
-                  style="margin-top:var(--t-sp-4)">Sync roster to database</button>
+                  style="margin-top:var(--t-sp-4)">Sync people to database</button>
           <div class="msg" id="rosterMsg" style="margin-top:var(--t-sp-3)" role="status" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <!-- ── the duty roster itself ────────────────────────────────────────
+           People are who exists; this is what they are doing on each date.
+           It is what the attendance and manpower sheets are drawn from. -->
+      <div class="t-card">
+        <div class="t-card__head">
+          <div>
+            <h2 class="t-card__title">Duty roster &mdash; who works which shift</h2>
+            <p class="t-card__hint" id="rosterCoverage">Checking&hellip;</p>
+          </div>
+        </div>
+        <div class="t-card__body">
+          <p class="t-note">Upload the roster sheet and every report reads the day's
+            shifts from it &mdash; no file to edit, no new version of the app. One row
+            per date, one column per employee id &mdash; or vehicle number, or home
+            guard &mdash; and the shift code in the cell:</p>
+
+          <div class="rost-eg" aria-hidden="true">
+            <table>
+              <tr><th>Date</th><th>1000094</th><th>1000080</th><th>3111</th></tr>
+              <tr><td>2026-12-11</td><td>A</td><td>G.S</td><td>C</td></tr>
+              <tr><td>2026-12-12</td><td>A</td><td>G.S</td><td>OFF</td></tr>
+            </table>
+          </div>
+
+          <p class="t-note">Codes: <b>A</b>, <b>B</b>, <b>C</b>, <b>G.S</b>,
+            <b>G.S+C</b> and <b>OFF</b>. A blank cell or a dash means no duty listed, and leaves that
+            day as it was. A sheet turned the other way round &mdash; employees down
+            the side, dates across the top &mdash; is read just as well. Dates written
+            11/12/2026 are read day first.</p>
+
+          <div class="t-grid t-grid--auto" style="align-items:end;margin-top:var(--t-sp-4)">
+            <div class="t-field">
+              <label class="t-label" for="rosterFile">Roster sheet (.xlsx, .xls or .csv)</label>
+              <input class="t-input" type="file" id="rosterFile"
+                     accept=".csv,.txt,.xlsx,.xls,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+            </div>
+            <div class="t-field">
+              <label class="t-label" for="rosterMode">Existing dates</label>
+              <select class="t-select" id="rosterMode">
+                <option value="merge">Update only the cells in this sheet</option>
+                <option value="replace">Replace everything in this sheet's date range</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="rosterPreview" hidden></div>
+
+          <div class="t-grid t-grid--auto" style="margin-top:var(--t-sp-3)">
+            <button class="t-btn t-btn--primary" id="rosterUploadBtn" disabled>Upload roster</button>
+            <button class="t-btn t-btn--ghost" id="rosterClearBtn">Clear a date range&hellip;</button>
+          </div>
+          <div class="msg" id="rosterUpMsg" style="margin-top:var(--t-sp-3)" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="t-card__head" style="border-top:1px solid var(--t-line-soft)">
+          <div>
+            <h2 class="t-card__title">Load what is already in the roster file</h2>
+            <p class="t-card__hint">The three rosters the app shipped with</p>
+          </div>
+        </div>
+        <div class="t-card__body">
+          <p class="t-note">The DVC, home guard and vehicle rosters still live in
+            <code>roster-config.js</code>. This copies all three into the database
+            exactly as the sheets draw them today &mdash; roster blocks, standing
+            postings and one-off changes already worked out. Do it once, and every
+            amendment after that can be made here instead of in the file.</p>
+          <button class="t-btn t-btn--ghost" id="rosterSeedBtn"
+                  style="margin-top:var(--t-sp-4)">Load the roster file into the database</button>
+          <div class="msg" id="rosterSeedMsg" style="margin-top:var(--t-sp-3)" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="t-card__head" style="border-top:1px solid var(--t-line-soft)">
+          <div><h2 class="t-card__title">Recent uploads</h2></div>
+        </div>
+        <div class="tbl-wrap">
+          <table class="tbl">
+            <thead><tr><th>When</th><th>By</th><th>File</th><th>Covers</th><th>Cells</th><th>People</th></tr></thead>
+            <tbody id="rosterUploads"></tbody>
+          </table>
         </div>
       </div>
     </section>
@@ -484,6 +594,7 @@ function refresh() {
     renderUsers(d.employees || []);
     loadRecords();
     loadRosterCount();
+    loadRosterStatus();
   }).catch((err) => {
     if (err.status === 401) { App.Session.clear(); location.reload(); }
     else say($("payMsg"), err.message);
@@ -573,9 +684,12 @@ function loadRecords() {
 
 function loadRosterCount() {
   App.api("/api/persons").then((d) => {
-    const n = (d.persons || []).length;
+    const people = (d.people || d.persons || []).filter((p) => p.is_active !== false);
+    const units = {};
+    people.forEach((p) => { if (p.unit_code) units[p.unit_code] = 1; });
+    const n = people.length, u = Object.keys(units).length;
     $("rosterCount").textContent = n
-      ? n + " people copied into the database"
+      ? n + " people on " + u + " duty units"
       : "Nobody has been copied across yet.";
     $("tabRosterSub").textContent = n ? n + " people" : "Not synced yet";
   }).catch(() => { $("rosterCount").textContent = ""; });
@@ -595,47 +709,402 @@ function loadRosterScripts() {
   return add("roster-config.js").then(() => add("roster-engine.js"));
 }
 
-function rosterPeople() {
-  const out = [];
-  const seen = {};
-  RosterEngine.crews().forEach((crew) => {
-    crew.employees().forEach((e) => {
-      const code = String(e.empId || e.id || "").trim();
-      if (!code || seen[code]) return;          // a person belongs to one crew
-      seen[code] = true;
-      out.push({
-        emp_code: code,
-        name: e.name || "",
-        designation: e.desig || "",
-        section: e.section || e.loc || "",
-        crew: crew.id
-      });
-    });
-  });
-  return out;
+/* One entry per duty unit, with the people who man it. The engine builds it:
+   see register() in roster-engine.js. The backend splits a shared vehicle's
+   two names and two numbers into two people on arrival. */
+function rosterUnits() {
+  return RosterEngine.register();
 }
 
 $("syncBtn").onclick = () => {
   const btn = $("syncBtn");
   btn.disabled = true;
-  btn.textContent = "Reading the roster…";
+  btn.textContent = "Reading the roster file…";
   say($("rosterMsg"), "");
   $("rosterMsg").className = "msg";
   loadRosterScripts()
     .then(() => {
-      const people = rosterPeople();
-      if (!people.length) throw new Error("The roster file held no people.");
-      btn.textContent = "Saving " + people.length + " people…";
-      return App.api("/api/persons/sync", { method: "POST", body: { people } });
+      const units = rosterUnits();
+      if (!units.length) throw new Error("The roster file held no people.");
+      btn.textContent = "Saving " + units.length + " entries…";
+      return App.api("/api/admin/roster/register", { method: "POST", body: { units } });
     })
     .then((res) => {
-      say($("rosterMsg"), "Roster synced — " + res.received + " read, " +
-                          res.added + " new, " + res.total + " in the database.", "ok");
+      let msg = "Synced — " + res.units + " duty units and " + res.people +
+                " people, answering to " + res.aliases + " ids.";
+      if (res.retired && res.retired.people) {
+        msg += " " + res.retired.people + " marked inactive.";
+      }
+      if ((res.ambiguous_aliases || []).length) {
+        msg += " Two units share the name " +
+               res.ambiguous_aliases.slice(0, 3).join(", ") +
+               " — an upload must use their ids, not their names.";
+      }
+      say($("rosterMsg"), msg, "ok");
       loadRosterCount();
+      loadRosterStatus();
     })
     .catch((err) => say($("rosterMsg"), err.message))
-    .finally(() => { btn.disabled = false; btn.textContent = "Sync roster to database"; });
+    .finally(() => { btn.disabled = false; btn.textContent = "Sync people to database"; });
 };
+
+/* ── the duty roster: uploading a sheet ──────────────────────────────────────
+   The file is read here rather than posted to the API, so the administrator
+   sees what the sheet actually says — how many dates, which employee ids did
+   not match, which cells were unreadable — and can go and fix the sheet before
+   anything is written. A roster that silently loses a column is the kind of
+   mistake nobody notices until somebody is marked absent. */
+
+let PARSED = null;          // what the chosen file produced, pending upload
+let KNOWN = null;           // every id a column may be headed with -> its label
+
+const SHIFT_WORDS = {
+  A: "A", "SHIFT A": "A", 1: "A", I: "A",
+  B: "B", "SHIFT B": "B", 2: "B", II: "B",
+  C: "C", "SHIFT C": "C", 3: "C", III: "C",
+  "G.S": "G.S", GS: "G.S", "G S": "G.S", "G-S": "G.S", G: "G.S",
+  GEN: "G.S", GENERAL: "G.S", "GENERAL SHIFT": "G.S", "GS.": "G.S",
+  "G.S+C": "G.S+C", "GS+C": "G.S+C", "G+C": "G.S+C",
+  "C+G.S": "G.S+C", "C+GS": "G.S+C", "G.S&C": "G.S+C",
+  OFF: "OFF", O: "OFF", REST: "OFF", WO: "OFF", "W/O": "OFF",
+  "WEEKLY OFF": "OFF", OF: "OFF", LEAVE: "OFF", CL: "OFF",
+};
+const BLANKISH = ["", "-", "--", "\u2013", "\u2014", "N/A", "NA", "NIL"];
+
+/* SheetJS is a big download and the console mostly does not need it. */
+function loadXlsx() {
+  if (window.XLSX) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const el = document.createElement("script");
+    el.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+    el.onload = resolve;
+    el.onerror = () => reject(new Error("Could not load the spreadsheet reader."));
+    document.head.appendChild(el);
+  });
+}
+
+function isoOf(d) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") +
+         "-" + String(d.getDate()).padStart(2, "0");
+}
+
+/* Anything date-shaped to YYYY-MM-DD, or "". Day first for 11/12/2026: these
+   are Indian roster sheets, and reading it month first would quietly shift
+   every date in the first twelve days of a month. */
+function toIso(value, allowSerial) {
+  if (value instanceof Date && !isNaN(value)) return isoOf(value);
+  const text = String(value == null ? "" : value).trim();
+  if (!text) return "";
+  if (/^\d{4}-\d{1,2}-\d{1,2}/.test(text)) {
+    const p = text.slice(0, 10).split("-");
+    return p[0] + "-" + p[1].padStart(2, "0") + "-" + p[2].padStart(2, "0");
+  }
+  const m = text.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);
+  if (m) {
+    let y = m[3];
+    if (y.length === 2) y = (Number(y) > 70 ? "19" : "20") + y;
+    return y + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0");
+  }
+  // an Excel serial that came through as a plain number
+  if (allowSerial && /^\d{4,6}(\.\d+)?$/.test(text)) {
+    const n = Number(text);
+    if (n > 20000 && n < 80000) {
+      return isoOf(new Date(Date.UTC(1899, 11, 30) + n * 86400000));
+    }
+  }
+  return "";
+}
+
+function toShift(value) {
+  const text = String(value == null ? "" : value).trim().toUpperCase();
+  if (BLANKISH.indexOf(text) !== -1) return "";          // no duty listed
+  return SHIFT_WORDS[text] || null;                      // null = unreadable
+}
+
+/* A column heading to the duty unit it means. The database holds every
+   spelling each unit answers to — its employee id, its vehicle number, a home
+   guard's own name — so the heading is looked up rather than guessed at.
+   Falling back to the first run of digits makes "1000094 — Kumar Ankit" and
+   "Vehicle No. 3111" work as well as the bare id. */
+function toUnitCode(value) {
+  let text = String(value == null ? "" : value).trim();
+  if (!text) return "";
+  if (/\.0$/.test(text)) text = text.slice(0, -2);       // 1000094.0 from Excel
+  const key = text.replace(/\s+/g, " ").toUpperCase();
+  if (KNOWN && KNOWN[key]) return KNOWN[key].unit;
+  const m = text.match(/\d{3,}/);
+  if (m && KNOWN && KNOWN[m[0]]) return KNOWN[m[0]].unit;
+  return m ? m[0] : key;
+}
+
+function readGrid(file) {
+  return loadXlsx().then(() => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("That file could not be read."));
+    reader.onload = () => {
+      try {
+        const book = XLSX.read(new Uint8Array(reader.result),
+                               { type: "array", cellDates: true });
+        const sheet = book.Sheets[book.SheetNames[0]];
+        if (!sheet) throw new Error("That file has no sheets in it.");
+        resolve(XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: "" }));
+      } catch (err) {
+        reject(new Error("That file could not be read as a spreadsheet."));
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }));
+}
+
+/* Which way round is the sheet? Dates down the side is what was asked for;
+   employees down the side is how rosters are often printed, and getting it
+   wrong is obvious enough to detect rather than make somebody transpose it. */
+function orientationOf(grid) {
+  const header = grid[0] || [];
+  const firstCol = grid.slice(1).map((r) => (r || [])[0]);
+  const datesAcross = header.slice(1).filter((c) => toIso(c, false)).length;
+  const datesDown = firstCol.filter((c) => toIso(c, false)).length;
+  return datesDown >= datesAcross ? "dates-down" : "dates-across";
+}
+
+function parseGrid(grid) {
+  grid = (grid || []).filter((r) => (r || []).some((c) => String(c).trim() !== ""));
+  if (grid.length < 2) throw new Error("That sheet has no rows in it.");
+
+  if (orientationOf(grid) === "dates-across") {
+    const width = Math.max.apply(null, grid.map((r) => (r || []).length));
+    const flipped = [];
+    for (let c = 0; c < width; c++) flipped.push(grid.map((r) => (r || [])[c]));
+    grid = flipped;
+  }
+
+  const codes = (grid[0] || []).slice(1).map(toUnitCode);
+  const rows = [];
+  const unknown = {};
+  const unreadable = {};
+  const dates = {};
+  const people = {};
+  let undated = 0;
+
+  grid.slice(1).forEach((line) => {
+    const date = toIso((line || [])[0], true);
+    if (!date) { undated++; return; }
+    dates[date] = true;
+    codes.forEach((code, i) => {
+      if (!code) return;
+      const shift = toShift((line || [])[i + 1]);
+      if (shift === "") return;                     // blank: leave the day alone
+      if (shift === null) {
+        const raw = String((line || [])[i + 1]).trim().slice(0, 20);
+        unreadable[raw] = (unreadable[raw] || 0) + 1;
+        return;
+      }
+      if (KNOWN && !KNOWN[code]) { unknown[code] = true; return; }
+      people[code] = true;
+      rows.push({ date: date, unit_code: code, shift: shift });
+    });
+  });
+
+  const dateList = Object.keys(dates).sort();
+  return {
+    rows: rows,
+    dates: dateList,
+    people: Object.keys(people),
+    unknown: Object.keys(unknown),
+    unreadable: unreadable,
+    undated: undated,
+    columns: codes.filter(Boolean).length,
+  };
+}
+
+function renderRosterPreview(p) {
+  const box = $("rosterPreview");
+  const span = p.dates.length
+    ? p.dates[0] + (p.dates.length > 1 ? " to " + p.dates[p.dates.length - 1] : "")
+    : "nothing";
+  let html =
+    '<div class="rost-sum">' +
+      "<div><b>" + p.rows.length.toLocaleString() + "</b><span>Shifts read</span></div>" +
+      "<div><b>" + p.people.length + "</b><span>Matched</span></div>" +
+      "<div><b>" + p.dates.length + "</b><span>Dates</span></div>" +
+      "<div><b>" + esc(span) + "</b><span>Covering</span></div>" +
+    "</div>";
+
+  const warn = [];
+  if (p.unknown.length) {
+    warn.push("<b>" + p.unknown.length + " column heading(s) matched nobody</b> and " +
+      "were left out: <code>" + esc(p.unknown.slice(0, 12).join(", ")) +
+      (p.unknown.length > 12 ? ", …" : "") + "</code>. Press “Sync people to database” " +
+      "above if they are new, or check the column headings.");
+  }
+  const bad = Object.keys(p.unreadable);
+  if (bad.length) {
+    warn.push("<b>Unreadable shift codes</b>, left out: <code>" +
+      esc(bad.slice(0, 10).join(", ")) + (bad.length > 10 ? ", …" : "") +
+      "</code>. Use A, B, C, G.S, G.S+C or OFF.");
+  }
+  if (p.undated) {
+    warn.push("<b>" + p.undated + " row(s) had no readable date</b> and were left out.");
+  }
+  if (warn.length) html += '<div class="rost-warn">' + warn.join("<br><br>") + "</div>";
+
+  box.innerHTML = html;
+  box.hidden = false;
+  $("rosterUploadBtn").disabled = !p.rows.length;
+  $("rosterUploadBtn").textContent = p.rows.length
+    ? "Upload " + p.rows.length.toLocaleString() + " shifts"
+    : "Nothing to upload";
+}
+
+function knownPeople() {
+  if (KNOWN) return Promise.resolve(KNOWN);
+  return App.api("/api/admin/roster/units").then((d) => {
+    KNOWN = {};
+    (d.units || []).forEach((u) => {
+      const label = u.label || u.unit_code;
+      (u.aliases || [u.unit_code]).forEach((a) => {
+        KNOWN[String(a)] = { unit: u.unit_code, label: label };
+      });
+    });
+    return KNOWN;
+  });
+}
+
+$("rosterFile").addEventListener("change", function () {
+  const file = this.files && this.files[0];
+  PARSED = null;
+  $("rosterPreview").hidden = true;
+  $("rosterUploadBtn").disabled = true;
+  $("rosterUpMsg").className = "msg";
+  if (!file) return;
+
+  say($("rosterUpMsg"), "Reading " + file.name + "…", "ok");
+  knownPeople()
+    .then(() => readGrid(file))
+    .then((grid) => {
+      PARSED = parseGrid(grid);
+      PARSED.filename = file.name;
+      $("rosterUpMsg").className = "msg";
+      renderRosterPreview(PARSED);
+    })
+    .catch((err) => say($("rosterUpMsg"), err.message));
+});
+
+$("rosterUploadBtn").onclick = () => {
+  if (!PARSED || !PARSED.rows.length) return;
+  const btn = $("rosterUploadBtn");
+  const mode = $("rosterMode").value;
+  btn.disabled = true;
+  btn.textContent = "Uploading…";
+  App.api("/api/admin/roster/upload", {
+    method: "POST",
+    body: { rows: PARSED.rows, mode: mode, filename: PARSED.filename || "" },
+  }).then((res) => {
+    say($("rosterUpMsg"),
+        "Roster uploaded — " + res.cells.toLocaleString() + " shifts for " +
+        res.people + " people, " + res.date_from + " to " + res.date_to + ".", "ok");
+    PARSED = null;
+    $("rosterFile").value = "";
+    $("rosterPreview").hidden = true;
+    loadRosterStatus();
+  }).catch((err) => {
+    say($("rosterUpMsg"), err.message);
+  }).finally(() => {
+    btn.disabled = !PARSED;
+    btn.textContent = "Upload roster";
+  });
+};
+
+$("rosterSeedBtn").onclick = () => {
+  const btn = $("rosterSeedBtn");
+  if (!confirm("Copy the DVC, home guard and vehicle rosters from roster-config.js "
+             + "into the database?\n\nAnything already stored for those dates is "
+             + "replaced by what the file says.")) return;
+  btn.disabled = true;
+  btn.textContent = "Reading the roster file…";
+  say($("rosterSeedMsg"), "");
+  $("rosterSeedMsg").className = "msg";
+  loadRosterScripts()
+    .then(() => App.api("/api/admin/roster/register",
+                        { method: "POST", body: { units: rosterUnits() } }))
+    .then(() => {
+      const rows = RosterEngine.cells();
+      if (!rows.length) throw new Error("The roster file held no shifts.");
+      btn.textContent = "Saving " + rows.length.toLocaleString() + " shifts…";
+      return App.api("/api/admin/roster/upload", {
+        method: "POST",
+        body: { rows, mode: "replace", source: "roster-file",
+                filename: "roster-config.js",
+                note: "the rosters the app shipped with" }
+      });
+    })
+    .then((res) => {
+      say($("rosterSeedMsg"),
+          "Loaded — " + res.cells.toLocaleString() + " shifts for " + res.people +
+          " units, " + res.date_from + " to " + res.date_to + ".", "ok");
+      loadRosterStatus();
+      loadRosterCount();
+    })
+    .catch((err) => say($("rosterSeedMsg"), err.message))
+    .finally(() => {
+      btn.disabled = false;
+      btn.textContent = "Load the roster file into the database";
+    });
+};
+
+$("rosterClearBtn").onclick = () => {
+  ask({
+    title: "Clear roster dates",
+    body:
+      '<p class="t-note" style="color:var(--t-ink)">Every uploaded shift between these ' +
+      "two dates is deleted. The pages fall back to the roster file for them.</p>" +
+      '<div class="t-field"><label class="t-label" for="clrFrom">From</label>' +
+      '<input class="t-input" type="date" id="clrFrom" required></div>' +
+      '<div class="t-field"><label class="t-label" for="clrTo">To</label>' +
+      '<input class="t-input" type="date" id="clrTo" required></div>',
+    ok: "Clear",
+    read: (box) => ({
+      from: box.querySelector("#clrFrom").value,
+      to: box.querySelector("#clrTo").value,
+    }),
+  }).then((v) => {
+    if (!v || !v.from || !v.to) return;
+    return App.api("/api/admin/roster?from=" + encodeURIComponent(v.from) +
+                   "&to=" + encodeURIComponent(v.to), { method: "DELETE" })
+      .then((res) => {
+        toast(res.removed.toLocaleString() + " shifts cleared.");
+        loadRosterStatus();
+      })
+      .catch((err) => say($("rosterUpMsg"), err.message));
+  });
+};
+
+function loadRosterStatus() {
+  App.api("/api/admin/roster").then((d) => {
+    const c = d.coverage || {};
+    const byCrew = (c.crews || []).map((x) =>
+      x.crew + " to " + x.last_date).join(", ");
+    $("rosterCoverage").textContent = c.cells
+      ? c.cells.toLocaleString() + " shifts, " + c.first_date + " to " + c.last_date +
+        " — " + c.days_ahead + " day(s) from today onwards" +
+        (byCrew ? " (" + byCrew + ")" : "")
+      : "No roster uploaded yet. The pages are reading roster-config.js.";
+
+    const ups = d.uploads || [];
+    $("rosterUploads").innerHTML = ups.length ? ups.map((u) => `
+      <tr>
+        <td>${esc(new Date(u.created_at).toLocaleString())}</td>
+        <td>${esc(u.uploaded_by_username || "—")}</td>
+        <td>${esc(u.filename || "—")}</td>
+        <td>${esc((u.date_from || "") + " → " + (u.date_to || ""))}</td>
+        <td>${(u.cells || 0).toLocaleString()}</td>
+        <td>${u.people || 0}</td>
+      </tr>`).join("") : emptyRow(6, "Nothing uploaded yet.");
+  }).catch(() => {
+    $("rosterCoverage").textContent = "";
+    $("rosterUploads").innerHTML = emptyRow(6, "Could not read the roster.");
+  });
+}
 
 function loadPlans() {
   App.api("/api/plans", { auth: false }).then((d) => {

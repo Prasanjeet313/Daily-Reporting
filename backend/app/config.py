@@ -97,12 +97,18 @@ class ReportKind:
     feature: str
     uses_shift: bool
     uses_crew: bool
+    # Manpower is not written any more: the sheet is a view of the duty roster,
+    # so storing a copy of it per day duplicated the roster and aged badly the
+    # moment the roster was corrected. Records already saved stay readable; the
+    # roster itself now lives in roster_days.
+    savable: bool = True
 
 
 REPORT_KINDS: dict[str, ReportKind] = {
     k.key: k for k in (
         ReportKind("attendance", "Shift Attendance", "attendance", True, False),
-        ReportKind("manpower", "Manpower Intimation", "manpower_intimation", False, True),
+        ReportKind("manpower", "Manpower Intimation", "manpower_intimation", False, True,
+                   savable=False),
         ReportKind("shift_operations", "Daily Shift Operations Report", "shift_report", True, False),
         ReportKind("shift_production", "Daily Shift Production Report", "shift_report", True, False),
     )

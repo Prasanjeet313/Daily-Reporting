@@ -64,6 +64,44 @@
   }
   .t-sep { border-top: 1px solid var(--t-line-soft); margin: var(--t-sp-4) 0; }
 
+  /* ── who is on the sheet: the two pickers that sit above the list ───────
+     Each is a full-width control with its action beside it, because the two
+     things an overman does to a roster at shift change are add the person who
+     came in instead and take off the person who did not. */
+  .t-roster {
+    display: grid; gap: var(--t-sp-3);
+    padding: var(--t-sp-3) var(--t-sp-4);
+    background: var(--t-surface-2);
+    border-bottom: 1px solid var(--t-line);
+  }
+  @media (min-width: 720px) {
+    .t-roster { grid-template-columns: 1fr 1fr; align-items: start; }
+    .t-roster > .t-more--inline { grid-column: 1 / -1; }
+  }
+  .t-roster__pair { min-width: 0; }
+  .t-roster__row {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--t-sp-2);
+  }
+  .t-roster .t-label { display: block; margin-bottom: 4px; }
+  .t-more--inline { border-top: 1px solid var(--t-line); }
+  .t-more--inline > summary { padding-left: 0; padding-right: 0; }
+  .t-more--inline > summary:hover { background: transparent; text-decoration: underline; }
+  .t-more--inline .t-more__body { padding: 0 0 var(--t-sp-2); }
+
+  /* Undo rather than "are you sure?": the question costs a tap every single
+     time, and the mistake it guards against costs one tap to put right. */
+  .t-undo {
+    display: flex; align-items: center; gap: var(--t-sp-3);
+    padding: var(--t-sp-3) var(--t-sp-4);
+    background: var(--t-warn-bg); color: var(--t-warn);
+    border-bottom: 1px solid var(--t-warn-line);
+    font-size: 13px; font-weight: 600;
+  }
+  .t-undo span { flex: 1 1 auto; min-width: 0; }
+  /* `display: flex` beats the hidden attribute's UA `display: none`, so the
+     strip has to be told again. Without this it sits there empty. */
+  .t-undo[hidden] { display: none; }
+
   /* The preview keeps its full 1000px width and is only scaled for viewing,
      so the saved JPG is identical from a phone or a PC. */
   .card-scaler { width: 1000px; transform-origin: top left; }
@@ -133,6 +171,7 @@
 <script src="app/session.js" data-feature="attendance"></script>
 <script src="app/share.js"></script>
 <script src="app/records.js"></script>
+<script src="app/roster-data.js"></script>
 </head>
 <body class="t-app t-app--bar">
 
@@ -173,56 +212,76 @@
       <button type="button" class="t-btn t-btn--sm t-btn--ghost" onclick="markAll('Present')">Reset all</button>
     </div>
 
-    <div class="t-list" id="att-list"></div>
-
-    <details class="t-more">
-      <summary>Add someone, or remove a section</summary>
-      <div class="t-more__body">
-
-        <div class="t-grid t-grid--auto" style="align-items:end">
-          <div class="t-field">
-            <label class="t-label" for="extra-employee">Extra employee (swap / OT)</label>
-            <select class="t-select" id="extra-employee">
-              <option value="">Select employee</option>
-            </select>
-          </div>
-          <button type="button" class="t-btn" onclick="addExtraEmployee()">Add to sheet</button>
+    <!-- Who is on the sheet. Above the list, not buried under forty rows:
+         a swap or an absentee is dealt with before marking anyone, and on a
+         phone the bottom of the list is a long scroll away. -->
+    <div class="t-roster no-print">
+      <div class="t-roster__pair">
+        <label class="t-label" for="extra-employee">Add someone to this shift</label>
+        <div class="t-roster__row">
+          <select class="t-select" id="extra-employee">
+            <option value="">Choose an employee&hellip;</option>
+          </select>
+          <button type="button" class="t-btn" onclick="addExtraEmployee()">Add</button>
         </div>
-
-        <div class="t-sep"></div>
-
-        <p class="t-label" style="margin:0 0 var(--t-sp-2)">Someone not on the roster</p>
-        <div class="t-grid t-grid--auto" style="align-items:end">
-          <div class="t-field">
-            <label class="t-label" for="new-section">Section</label>
-            <input class="t-input" type="text" id="new-section" list="section-list" placeholder="MINES">
-            <datalist id="section-list"></datalist>
-          </div>
-          <div class="t-field">
-            <label class="t-label" for="new-name">Name</label>
-            <input class="t-input" type="text" id="new-name" placeholder="Full name">
-          </div>
-          <div class="t-field">
-            <label class="t-label" for="new-desig">Designation</label>
-            <input class="t-input" type="text" id="new-desig" placeholder="Overman">
-          </div>
-          <button type="button" class="t-btn" onclick="addNewPerson()">Add person</button>
-        </div>
-
-        <div class="t-sep"></div>
-
-        <div class="t-grid t-grid--auto" style="align-items:end">
-          <div class="t-field">
-            <label class="t-label" for="remove-section">Remove a whole section</label>
-            <select class="t-select" id="remove-section">
-              <option value="">Select section</option>
-            </select>
-          </div>
-          <button type="button" class="t-btn t-btn--danger" onclick="removeSection()">Remove section</button>
-        </div>
-
       </div>
-    </details>
+
+      <div class="t-roster__pair">
+        <label class="t-label" for="remove-employee">Take someone off</label>
+        <div class="t-roster__row">
+          <select class="t-select" id="remove-employee">
+            <option value="">Choose an employee&hellip;</option>
+          </select>
+          <button type="button" class="t-btn t-btn--danger" onclick="removeChosen()">Remove</button>
+        </div>
+      </div>
+
+      <details class="t-more t-more--inline">
+        <summary>Someone not on the roster, or a whole section</summary>
+        <div class="t-more__body">
+
+          <p class="t-label" style="margin:0 0 var(--t-sp-2)">Someone not on the roster</p>
+          <div class="t-grid t-grid--auto" style="align-items:end">
+            <div class="t-field">
+              <label class="t-label" for="new-section">Section</label>
+              <input class="t-input" type="text" id="new-section" list="section-list" placeholder="MINES">
+              <datalist id="section-list"></datalist>
+            </div>
+            <div class="t-field">
+              <label class="t-label" for="new-name">Name</label>
+              <input class="t-input" type="text" id="new-name" placeholder="Full name">
+            </div>
+            <div class="t-field">
+              <label class="t-label" for="new-desig">Designation</label>
+              <input class="t-input" type="text" id="new-desig" placeholder="Overman">
+            </div>
+            <button type="button" class="t-btn" onclick="addNewPerson()">Add person</button>
+          </div>
+
+          <div class="t-sep"></div>
+
+          <div class="t-grid t-grid--auto" style="align-items:end">
+            <div class="t-field">
+              <label class="t-label" for="remove-section">Remove a whole section</label>
+              <select class="t-select" id="remove-section">
+                <option value="">Select section</option>
+              </select>
+            </div>
+            <button type="button" class="t-btn t-btn--danger" onclick="removeSection()">Remove section</button>
+          </div>
+
+        </div>
+      </details>
+    </div>
+
+    <!-- Removing is one tap and is undoable, which is why none of the remove
+         paths stop to ask "are you sure?". -->
+    <div class="t-undo no-print" id="att-undo" hidden>
+      <span id="att-undo-text"></span>
+      <button type="button" class="t-btn t-btn--sm" onclick="undoRemove()">Undo</button>
+    </div>
+
+    <div class="t-list" id="att-list"></div>
   </section>
 
   <div id="records-bar" class="no-print"></div>
@@ -272,20 +331,65 @@
 const EMPLOYEES = RosterEngine.employees();        // from roster-config.js
 const ROSTER_DATA = RosterEngine.shiftsByDate();   // from roster-config.js
 
-function initDropdown() {
-  const select = document.getElementById("extra-employee");
-  const sortedEmps = [...EMPLOYEES].sort((a, b) => a.name.localeCompare(b.name));
-  sortedEmps.forEach(emp => {
-    const opt = document.createElement("option");
-    opt.value = emp.empId;
-    opt.textContent = `${emp.name} - ${emp.desig}`;
-    select.appendChild(opt);
-  });
+/* Both pickers are rebuilt whenever the sheet's rows change, so "add" never
+   offers somebody who is already on it and "take off" only ever lists people
+   who are. Rebuilt rather than filtered in place because rows arrive from five
+   different directions — the roster, a swap, a new person, a section removal,
+   a saved record being put back. */
+let rowSeq = 0;
+
+function rowKey(tr) {
+  if (!tr.dataset.rowId) tr.dataset.rowId = "r" + (++rowSeq);
+  return tr.dataset.rowId;
+}
+
+function keepSelection(select, value) {
+  const options = Array.prototype.slice.call(select.options);
+  if (value && options.some(o => o.value === value)) select.value = value;
+}
+
+function refreshPeoplePickers() {
+  const rows = peopleRows().filter(tr => tr.cells.length > 2);
+  const onSheet = {};
+  rows.forEach(tr => { if (tr.dataset.empId) onSheet[tr.dataset.empId] = true; });
+
+  const add = document.getElementById("extra-employee");
+  if (add) {
+    const keep = add.value;
+    add.innerHTML = '<option value="">Choose an employee\u2026</option>';
+    [...EMPLOYEES]
+      .filter(emp => !onSheet[emp.empId])
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .forEach(emp => {
+        const opt = document.createElement("option");
+        opt.value = emp.empId;
+        opt.textContent = emp.name + " \u2014 " + emp.desig;
+        add.appendChild(opt);
+      });
+    keepSelection(add, keep);
+  }
+
+  const drop = document.getElementById("remove-employee");
+  if (drop) {
+    const keep = drop.value;
+    drop.innerHTML = '<option value="">Choose an employee\u2026</option>';
+    rows.forEach(tr => {
+      const opt = document.createElement("option");
+      opt.value = rowKey(tr);
+      opt.textContent = personName(tr).name + " \u2014 " + tr.cells[0].textContent.trim();
+      drop.appendChild(opt);
+    });
+    keepSelection(drop, keep);
+  }
 }
 
 function updateRosterView() {
   const dateVal = document.getElementById("report-date").value;
   const shiftVal = document.getElementById("report-shift").value;
+
+  /* Before the early return as well: an undo left over from the previous date
+     would put somebody back into a sheet that is no longer theirs. */
+  hideUndo();
   
   if (!dateVal || !ROSTER_DATA[dateVal]) {
       document.getElementById("roster-tbody").innerHTML = '<tr><td colspan="7" class="center">No roster data available for this date.</td></tr>';
@@ -306,6 +410,7 @@ function updateRosterView() {
 
   const tbody = document.getElementById("roster-tbody");
   tbody.innerHTML = "";
+  tbody.dataset.touched = "0";          // nothing on this draw is anyone's work yet
 
   const dayShifts = ROSTER_DATA[dateVal];
   let count = 0;
@@ -349,8 +454,8 @@ function getSectionRank(loc) {
 function appendEmployeeRow(emp, shiftVal, isExtra) {
     const tbody = document.getElementById("roster-tbody");
     
-    if (tbody.innerHTML.includes("No employees assigned")) {
-        tbody.innerHTML = "";
+    if (!peopleRows().length) {
+        tbody.innerHTML = "";       // drop whichever "no roster" notice is showing
     }
     
     const tr = document.createElement("tr");
@@ -413,28 +518,21 @@ function insertRowInOrder(tbody, tr, emp) {
 function addExtraEmployee() {
     const select = document.getElementById("extra-employee");
     const empId = select.value;
-    if (!empId) {
-        alert("Please select an employee first.");
-        return;
-    }
-    
-    const shiftVal = document.getElementById("report-shift").value;
+    if (!empId) { select.focus(); return; }
+
     const emp = EMPLOYEES.find(e => e.empId === empId);
-    
+    if (!emp) return;
+
     const tbody = document.getElementById("roster-tbody");
-    if (tbody.querySelector(`tr[data-emp-id="${empId}"]`)) {
-        alert(emp.name + " is already in the roster for this shift.");
-        select.value = ""; // Reset dropdown
-        return;
+    if (tbody.querySelector('tr[data-emp-id="' + empId + '"]')) {
+        select.value = "";
+        return;                      // the picker already leaves these out
     }
-    
-    if (emp) {
-        appendEmployeeRow(emp, shiftVal, true);
-        calculateSummary();
-        refreshSectionLists();
-        adjustReasonWidth();
-        select.value = ""; // Reset dropdown
-    }
+
+    appendEmployeeRow(emp, document.getElementById("report-shift").value, true);
+    afterRosterChange();
+    select.value = "";
+    toast(emp.name + " added to this shift.");
 }
 
 
@@ -447,7 +545,7 @@ function addNewPerson() {
 
     const name = nameEl.value.trim();
     if (!name) {
-        alert("Please enter the employee name.");
+        toast("Type the person's name first.");
         nameEl.focus();
         return;
     }
@@ -460,49 +558,97 @@ function addNewPerson() {
     const emp = { sort: 9000 + document.querySelectorAll("#roster-tbody tr").length, loc: loc, name: name, desig: desig, empId: "NEW-" + Date.now() };
 
     appendEmployeeRow(emp, shiftVal, true);
-    calculateSummary();
-    refreshSectionLists();
-    adjustReasonWidth();
+    afterRosterChange();
 
     nameEl.value = "";
     desigEl.value = "";
     nameEl.focus();
 }
 
-function removeRow(btn) {
-    const tr = btn.closest("tr");
-    if (!tr) return;
-    const name = tr.cells[2] ? tr.cells[2].textContent.trim() : "this person";
-    if (!confirm("Remove " + name + " from this attendance sheet?")) return;
-    tr.remove();
+function afterRosterChange() {
+    markTouched();
     calculateSummary();
     refreshSectionLists();
     adjustReasonWidth();
 }
 
+function toast(message) {
+    if (window.ReportShare && ReportShare.toast) ReportShare.toast(message);
+}
+
+/* ---------- removing people: no confirm, an undo instead ----------
+   Taking somebody off the sheet is the single most common edit at shift
+   change and it is not destructive — the roster is untouched and the row goes
+   back where it was. A confirm box on every tap buys nothing and costs one
+   tap each time, in the dark, in gloves. */
+
+let undoStack = null;          // the rows last removed, in sheet order
+let undoTimer = null;
+
+function removeRows(rows, what) {
+    rows = rows.filter(Boolean);
+    if (!rows.length) return;
+    rows.forEach(tr => tr.remove());
+    undoStack = rows;
+    afterRosterChange();
+    showUndo(what + " removed.");
+}
+
+function showUndo(text) {
+    const box = document.getElementById("att-undo");
+    if (!box) return;
+    document.getElementById("att-undo-text").textContent = text;
+    box.hidden = false;
+    clearTimeout(undoTimer);
+    undoTimer = setTimeout(hideUndo, 15000);
+}
+
+function hideUndo() {
+    const box = document.getElementById("att-undo");
+    if (box) box.hidden = true;
+    clearTimeout(undoTimer);
+    undoStack = null;
+}
+
+function undoRemove() {
+    if (!undoStack) { hideUndo(); return; }
+    const tbody = document.getElementById("roster-tbody");
+    undoStack.forEach(tr => insertRowInOrder(tbody, tr, {
+        loc: tr.dataset.loc,
+        sort: parseInt(tr.dataset.sort, 10) || 9999
+    }));
+    hideUndo();
+    afterRosterChange();
+}
+
+/* The red cross on a row of the list, and on a row of the sheet. */
+function removeRow(btn) {
+    const tr = btn.closest("tr");
+    if (!tr) return;
+    removeRows([tr], personName(tr).name || "Row");
+}
+
+/* The "take someone off" picker. */
+function removeChosen() {
+    const select = document.getElementById("remove-employee");
+    const key = select.value;
+    if (!key) { select.focus(); return; }
+    const tr = peopleRows().filter(r => r.dataset.rowId === key)[0];
+    if (!tr) { select.value = ""; return; }
+    removeRows([tr], personName(tr).name || "Row");
+    select.value = "";
+}
+
 function removeSection() {
     const select = document.getElementById("remove-section");
     const loc = select.value;
-    if (!loc) {
-        alert("Please select a section first.");
-        return;
-    }
+    if (!loc) { select.focus(); return; }
 
-    const rows = Array.from(document.querySelectorAll("#roster-tbody tr"))
-        .filter(tr => (tr.dataset.loc || "") === loc);
+    const rows = peopleRows().filter(tr => (tr.dataset.loc || "") === loc);
+    if (!rows.length) { select.value = ""; return; }
 
-    if (!rows.length) {
-        alert("No rows found for " + loc + ".");
-        return;
-    }
-
-    if (!confirm("Remove section " + loc + " (" + rows.length + " person" + (rows.length > 1 ? "s" : "") + ")?")) return;
-
-    rows.forEach(tr => tr.remove());
+    removeRows(rows, loc + " (" + rows.length + " person" + (rows.length > 1 ? "s" : "") + ")");
     select.value = "";
-    calculateSummary();
-    refreshSectionLists();
-    adjustReasonWidth();
 }
 
 function syncRowSection(cell) {
@@ -569,7 +715,13 @@ function pastePlainText(e) {
     document.execCommand("insertText", false, text.replace(/\s*\n\s*/g, " "));
 }
 
+function markTouched() {
+  const tbody = document.getElementById("roster-tbody");
+  if (tbody) tbody.dataset.touched = "1";
+}
+
 function handleStatusChange(sel) {
+  markTouched();
   const isPresent = sel.value === "Present";
   sel.className = isPresent ? "status-select status-present" : "status-select status-absent";
 
@@ -747,7 +899,10 @@ function escText(t) {
 }
 
 function peopleRows() {
-  return Array.from(document.querySelectorAll("#roster-tbody tr"));
+  /* Real roster lines only. The "no roster for this date" notice is one wide
+     cell, and everything downstream reads cells[0..3]. */
+  return Array.from(document.querySelectorAll("#roster-tbody tr"))
+    .filter(tr => tr.cells.length >= 6);
 }
 
 function personName(tr) {
@@ -846,6 +1001,7 @@ function renderPeople() {
     list.appendChild(frag);
   }
   syncStats();
+  refreshPeoplePickers();
 }
 
 function syncStats() {
@@ -888,7 +1044,13 @@ function watchRoster() {
      not input: re-rendering mid-keystroke would steal the caret. */
   tbody.addEventListener("focusout", function (e) {
     if (e.target && e.target.classList && e.target.classList.contains("cell-edit")) {
+      markTouched();
       renderPeople();
+    }
+  });
+  tbody.addEventListener("input", function (e) {
+    if (e.target && e.target.classList && e.target.classList.contains("remark-box")) {
+      markTouched();
     }
   });
 }
@@ -906,26 +1068,59 @@ function fitPreview() {
 window.addEventListener("resize", fitPreview);
 
 /* Today's date, clamped to the range the roster actually covers. */
-function setDateToToday() {
+/* Re-read after an upload: a roster for next month has to be pickable the
+   moment it lands, without anyone editing roster-config.js. */
+function applyDateLimits() {
   const input = document.getElementById("report-date");
   input.min = RosterEngine.dateMin();
   input.max = RosterEngine.dateMax();
+}
+
+function setDateToToday() {
+  const input = document.getElementById("report-date");
+  applyDateLimits();
   const d = new Date();
   const iso = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") +
               "-" + String(d.getDate()).padStart(2, "0");
   input.value = iso < input.min ? input.min : (iso > input.max ? input.max : iso);
 }
 
-document.getElementById("report-date").addEventListener("change", updateRosterView);
+/* The date may step outside the window of roster already fetched, so each
+   change asks for it before redrawing. */
+function reloadRoster() {
+    const date = document.getElementById("report-date").value;
+    return RosterData.ready(date).then(() => {
+        applyDateLimits();
+        updateRosterView();
+    });
+}
+
+document.getElementById("report-date").addEventListener("change", reloadRoster);
 document.getElementById("report-shift").addEventListener("change", updateRosterView);
+
+/* A roster that arrived after the page had already drawn. Redrawing would
+   throw away a saved record that has been put back on screen, or anything
+   marked since, so it only happens while the sheet is still untouched. */
+document.addEventListener("roster:updated", function () {
+    if (Records.state().id) return;
+    if (document.getElementById("roster-tbody").dataset.touched === "1") return;
+    applyDateLimits();
+    updateRosterView();
+});
 
 window.onload = function() {
     setDateToToday();
-    initDropdown();
-    updateRosterView();
-    fitPreview();
     watchRoster();
+    updateRosterView();           // draw at once from the config file
+    fitPreview();
     renderPeople();
+
+    /* ...then again from the database, which is the roster of record. */
+    RosterData.ready(document.getElementById("report-date").value).then(() => {
+        if (Records.state().id) return;
+        applyDateLimits();
+        updateRosterView();
+    });
 
     Records.attach({
         kind: "attendance",
@@ -935,7 +1130,7 @@ window.onload = function() {
         }),
         collect: collectAttendance,
         apply: applyAttendance,
-        reset: updateRosterView,
+        reset: reloadRoster,
         watch: ["#report-date", "#report-shift"],
         mount: "#records-bar"
     });

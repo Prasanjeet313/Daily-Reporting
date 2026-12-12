@@ -12,6 +12,7 @@ import os
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from . import db, service
 from .config import APP_NAME, CORS_ORIGINS, FEATURE_LABELS, USER_FEATURES
@@ -20,6 +21,7 @@ from .routers import admin as admin_router
 from .routers import auth as auth_router
 from .routers import billing as billing_router
 from .routers import records as records_router
+from .routers import roster as roster_router
 from .routers import superadmin as superadmin_router
 
 logging.basicConfig(
@@ -29,6 +31,10 @@ logging.basicConfig(
 log = logging.getLogger("app")
 
 app = FastAPI(title=f"{APP_NAME} API", version="1.0.0")
+
+# A month of roster is a few hundred kilobytes of very repetitive JSON, and it
+# is read on a phone on mine signal. Compressed it is a tenth of that.
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 app.add_middleware(
     CORSMiddleware,
@@ -90,6 +96,7 @@ app.include_router(auth_router.router)
 app.include_router(admin_router.router)
 app.include_router(billing_router.router)
 app.include_router(records_router.router)
+app.include_router(roster_router.router)
 app.include_router(superadmin_router.router)
 
 

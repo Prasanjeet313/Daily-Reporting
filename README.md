@@ -233,8 +233,15 @@ the `url:` line of `%LOCALAPPDATA%\ngrok\ngrok.yml` and the URL stops moving.
 | `GET /api/reports/current` | the record for one date/shift/crew, for a report page to load |
 | `GET /api/reports/{id}` | one record with its snapshot |
 | `GET /api/reports/{id}/history` | every save, with who changed which field |
-| `PUT /api/reports` | create or update a record |
-| `GET /api/persons` · `POST /api/persons/sync` | the roster in the database (sync is admin-only) |
+| `PUT /api/reports` | create or update a record (refuses `manpower` — see below) |
+| `GET /api/persons` · `GET /api/roster/people?crew=` | the manpower register: name, designation, employee id, phone |
+| `GET /api/roster?from=&to=` | the duty roster for a date range, `{ date: { unit_code: shift } }` |
+| `GET /api/admin/roster` | coverage, the registers, recent uploads |
+| `GET /api/admin/roster/units?crew=` | the duty units, their people and every id each answers to |
+| `POST /api/admin/roster/register` | refresh both registers from the roster file (`units`) |
+| `POST /api/admin/roster/upload` | upload a parsed roster sheet (`rows`, `mode`) |
+| `POST /api/admin/roster/swap` | hand two units' rosters to each other (`a`, `b`, optional dates) |
+| `DELETE /api/admin/roster?from=&to=` | clear a date range |
 | `POST /api/payments/create-order` | start a plan purchase |
 | `POST /api/payments/verify` | confirm checkout |
 | `POST /api/webhook/razorpay` | Razorpay `payment.captured` |
@@ -251,16 +258,16 @@ Every day's and shift's report is kept, with the name of whoever entered it.
 | `attendance` | date + shift (A/B/C/G.S) |
 | `shift_operations` | date + shift (A/B/C) |
 | `shift_production` | date + shift (A/B/C) |
-| `manpower` | date + crew (`dvc`, `home-guards`, `drivers`) — no shift; it is a whole-day grid |
+| `manpower` | *no longer written* — read-only, for records saved before the change |
 
 Operations and production are separate records for the same shift, because they are
-filled in independently. The manpower report produces one record per crew, so one
-date can hold three.
+filled in independently.
 
 **A record is written when the report is saved or exported.** Both export buttons
 commit it, so the data accumulates without anyone having to remember a separate
 step; there is also a **Save to database** button on the strip under each report's
-toolbar. The commit runs alongside the export rather than before it — the WhatsApp
+toolbar. Manpower Intimation has neither — it is drawn from the duty roster and
+exported, and nothing about it is stored. The commit runs alongside the export rather than before it — the WhatsApp
 share sheet has to open on the tap that asked for it, so nothing waits on the
 network.
 
@@ -281,11 +288,18 @@ version or replace it.
   rows for the dashboards to query. They are deleted and re-inserted on every save,
   so they can never drift from the snapshot.
 
-`persons` holds the roster, keyed on the Employee ID already in `roster-config.js`.
-The config file stays the source of truth for the forms; copying it in is what lets
-attendance and manpower rows point at a person. An admin does it from
-**Duty roster in the database → Sync roster to database** in the console, and should
-run it again after a roster change — matching people are updated, not duplicated.
+Who exists is two tables, not one — see **The duty roster** below for why. An admin
+fills both from **Roster → Sync people to database**, and runs it again when somebody
+joins or leaves; entries already there are updated, not duplicated, and anyone who
+has gone is marked inactive rather than deleted so old records still read correctly.
+What those people are *doing* on a given date is the duty roster, below.
+
+**Manpower Intimation is not stored.** It is a view of the duty roster, so a saved
+copy of it was a second copy of the roster that aged the moment the roster was
+corrected. The page draws the day and exports it; nothing is written. Records saved
+before this change are still readable in the console, and `/api/reports` refuses new
+ones (`REPORT_KINDS["manpower"].savable` is `False`) so an old open tab cannot keep
+writing them.
 
 A record entered more than `LATE_AFTER_HOURS` (default 48) after its shift ended is
 flagged `is_late`, and the console shows it.
@@ -314,6 +328,128 @@ flat tables: `{attendance: [...]}`, `{production: [...]}`, `{ops: [...]}` or
 Editable cells are stored as their own markup, so both directions pass through
 `Records.clean()`, which keeps a small tag whitelist. Without it, anything pasted
 into a cell would run for the next person to open the record — usually an admin.
+
+## The duty roster
+
+Who works which shift on which date. It used to live only in
+`frontend/roster-config.js`, which made every new roster a code change and a
+deploy. It now lives in the database and an administrator uploads it.
+
+### A shift is given to a seat, not to a person
+
+The one thing worth understanding before reading the tables. Three crews share
+these pages and each is identified differently:
+
+| crew | identified by | example |
+| --- | --- | --- |
+| DVC staff | Employee ID | `1000094` |
+| home guards | the guard himself | `HG-07` |
+| drivers | **the vehicle** | `VH-3111` |
+
+The drivers' sheet is a *vehicle* roster: vehicle 3111 works B shift whichever
+of its two drivers turns up for it, and when a relief driver takes the wheel the
+vehicle's roster does not change. A schema that rosters *people* cannot say that
+without rewriting a quarter's worth of cells every time a driver changes.
+
+So there are two registers, joined by `unit_code`:
+
+- **`duty_units`** — one row per thing a shift can be given to. Carries the
+  crew, the `kind` (`employee` / `guard` / `vehicle`), the label that prints on
+  the sheet, the section, the vehicle number, and `shift_sections` for the few
+  units deployed elsewhere on a particular shift.
+- **`persons`** — the manpower register: one row per *human being*, with name,
+  designation, employee id and phone number. A shared vehicle has two of them,
+  `seat` 1 and 2, each with his own number. `VH-3111` is the vehicle;
+  `VH-3111-1` and `VH-3111-2` are the men.
+- **`duty_unit_aliases`** — every spelling a unit answers to on an uploaded
+  sheet: its own code, its bare vehicle number (`3111`, `Vehicle No. 3111`), and
+  for a person their own name. Recorded once by the sync rather than guessed at
+  on every upload. If two units would answer to the same name, neither gets it
+  and the sync says so.
+- **`roster_days`** — one cell of the sheet: `(org, date, unit_code) → shift`,
+  with the upload it came from and who last touched it.
+
+A phone number typed straight into `persons` survives the next sync: the roster
+file holds none for the DVC staff, so the database is where they belong, and a
+sync only overwrites a number with a number.
+
+Two views exist for reading the above without writing a join, and they are the
+two things anybody actually wants to look at in a database client:
+**`manpower_register`** (who is on the books and the number to ring) and
+**`roster_sheet`** (the roster with the names filled in).
+
+```sql
+-- the vehicle roster for one day
+SELECT unit_code, label, section, shift FROM roster_sheet
+ WHERE crew = 'drivers' AND duty_date = '2026-12-12' ORDER BY unit_code;
+
+-- the whole month, dates down the side and units across the top
+SELECT duty_date,
+       max(shift) FILTER (WHERE unit_code = 'VH-3111') AS "3111",
+       max(shift) FILTER (WHERE unit_code = 'VH-0841') AS "0841"
+  FROM roster_sheet WHERE duty_date >= '2026-12-01' GROUP BY 1 ORDER BY 1;
+```
+
+### Two vehicles that have swapped rosters
+
+The commonest amendment of all, and the one the roster-in-a-file could not do
+without re-typing a 96-day sheet. `POST /api/admin/roster/swap` with
+`{"a": "3111", "b": "0841"}` hands each one the other's shifts — every cell, or
+only a date range if you give `date_from` / `date_to`. The unit codes, the names
+and the phone numbers all stay exactly where they were; only the shifts move.
+
+### Loading the rosters that shipped with the app
+
+Console → **Roster** → *Load what is already in the roster file*. It copies the
+DVC, home guard and vehicle rosters out of `roster-config.js` as the sheets draw
+them **today** — roster blocks, standing postings and one-off changes already
+worked out — so the database starts out agreeing with the file, and every
+amendment after that can be made in the console.
+
+### Uploading a sheet
+
+Console → **Roster** → *Duty roster*. A `.csv`, `.xlsx` or `.xls` with one row
+per date, one column per employee id — or vehicle number, or home guard — and
+the shift code in the cell:
+
+```
+Date,1000094,1000080,3111
+2026-12-11,A,G.S,C
+2026-12-12,A,G.S,OFF
+```
+
+Codes are `A`, `B`, `C`, `G.S`, `G.S+C` (general shift and the night behind it)
+and `OFF`, and the common spellings of each
+(`GS`, `General`, `Shift A`, `WO`, `Rest`…) are understood. A blank cell or a
+dash means *no duty listed* and leaves that date alone, which is not the same as
+`OFF` — a rostered rest day. A sheet turned the other way round (employees down
+the side, dates across the top) is detected and read the same way. `11/12/2026`
+is read day first.
+
+The file is parsed **in the browser**, not posted to the API, so the
+administrator sees what their sheet actually says — how many dates, how many
+people matched, which column headings matched nobody, which cells were
+unreadable — and can fix the sheet before anything is written. Headings that
+match no duty unit are skipped and listed rather than stored, because a
+roster that quietly loses a column is not discovered until somebody is marked
+absent.
+
+*Update only the cells in this sheet* writes cell by cell; *Replace everything in
+this sheet's date range* clears that range first, so a corrected sheet does not
+leave yesterday's mistakes behind. Every upload is recorded in `roster_uploads`
+with who, when, what file and what was skipped.
+
+**Reading.** `GET /api/roster?from=&to=` returns `{ date: { unit_code: shift } }`.
+`app/roster-data.js` fetches a window around the date being drawn and calls
+`RosterEngine.applyUploaded()`, which lays those cells over the config file: one
+uploaded cell beats the config for that one person on that one date and changes
+nothing else. Dates nothing has been uploaded for still come from
+`roster-config.js`, so a phone with no signal at the pit still draws a sheet —
+and the page says which of the two it used.
+
+A page waits a few seconds for the roster and then draws anyway. If the answer
+arrives late it is still applied and `roster:updated` fires; the page redraws
+only if nothing has been typed into it yet.
 
 ## Appearance, and why the sheets ignore it
 
@@ -347,6 +483,7 @@ frontend/
   roster-engine.js           turns the config into shift/rest answers for a date
   app/ui.css                 the design system; every class is prefixed `t-`
   app/theme.js               light / dark / follow-the-device toggle
+  app/roster-data.js         fetches the uploaded roster and lays it over the engine
   app/session.js             one guard script for every page
   app/share.js               Save & Download / Save & Share on WhatsApp
   app/records.js             loading, saving and auditing a report's record
@@ -355,8 +492,9 @@ backend/
   app/config.py              env-driven settings, plan catalogue, report kinds
   app/schema.sql             applied on boot, re-runnable
   app/records.py             saving, auditing and reading stored reports
+  app/roster.py              the registers and the roster: sync, upload, swap, read
   app/db.py app/security.py app/service.py app/store.py app/deps.py
-  app/routers/{auth,admin,billing,records}.py
+  app/routers/{auth,admin,billing,records,roster,superadmin}.py
   razorpay_kit/              payment router, gateway, stores
   render.yaml  requirements.txt  .env.example
 scripts/

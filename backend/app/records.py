@@ -17,7 +17,7 @@ from typing import Any, Optional
 
 from psycopg.types.json import Jsonb
 
-from . import db
+from . import db, roster
 from .config import CREW_CODES, LATE_AFTER_HOURS, REPORT_KINDS, SHIFT_CODES
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -360,6 +360,14 @@ def save(*, org_id: str, user: dict, kind: str, report_date: Any,
          data: Any = None, summary: Any = None, entries: Any = None,
          expect_version: Optional[int] = None) -> dict:
     """Create or update one record, writing its revision and rows in one go."""
+    spec = kind_or_error(kind)
+    if not spec.savable:
+        # Refused here and not only in the page, so a tab left open from before
+        # the change cannot still be writing copies of the roster.
+        raise RecordError(
+            f"{spec.label} is not stored any more — it is drawn from the duty "
+            f"roster, which the administrator uploads. Records already saved "
+            f"are still readable.")
     day, shift, crew = normalise_key(kind, report_date, shift, crew)
     data = data if isinstance(data, dict) else {}
     summary = summary if isinstance(summary, dict) else {}
@@ -417,52 +425,18 @@ def save(*, org_id: str, user: dict, kind: str, report_date: Any,
 # ─────────────────────────── persons ────────────────────────────────────────
 
 def list_persons(org_id: str) -> list[dict]:
-    rows = db.query(
-        """SELECT emp_code, name, designation, section, crew, is_active
-             FROM persons WHERE org_id = %s
-            ORDER BY crew, section, name""", (org_id,))
-    return [dict(r) for r in rows]
+    """The manpower register. Lives in roster.py now, because a person and the
+    seat they fill on the roster are two different things."""
+    return roster.people(org_id)
 
 
 def sync_persons(org_id: str, people: list[dict]) -> dict:
-    """Upsert the roster into persons, keyed on emp_code.
+    """Kept for callers that still send a flat list of people.
 
-    roster-config.js stays the source of truth for the forms; this table is what
-    lets attendance and manpower rows point at a person.
+    roster-config.js is the source of truth for the forms; these registers are
+    what lets attendance rows, roster cells and the directory point at someone.
     """
-    if not isinstance(people, list) or not people:
-        raise RecordError("Send a list of people from roster-config.js.")
-    if len(people) > 5000:
-        raise RecordError("That is more people than an organisation can hold.")
-
-    payload = []
-    for p in people:
-        if not isinstance(p, dict):
-            continue
-        code = _text(p, "emp_code", "id")
-        name = _text(p, "name")
-        if not code or not name:
-            continue
-        payload.append((org_id, code, name, _text(p, "designation", "desig"),
-                        _text(p, "section"), _text(p, "crew", default="dvc").lower()))
-    if not payload:
-        raise RecordError("None of those entries had both an id and a name.")
-
-    before = db.one("SELECT COUNT(*) AS n FROM persons WHERE org_id = %s", (org_id,))
-    with db.transaction() as cur:
-        cur.executemany(
-            """INSERT INTO persons (org_id, emp_code, name, designation, section, crew)
-               VALUES (%s,%s,%s,%s,%s,%s)
-               ON CONFLICT (org_id, emp_code) DO UPDATE
-                   SET name = EXCLUDED.name,
-                       designation = EXCLUDED.designation,
-                       section = EXCLUDED.section,
-                       crew = EXCLUDED.crew,
-                       is_active = TRUE,
-                       updated_at = NOW()""", payload)
-    after = db.one("SELECT COUNT(*) AS n FROM persons WHERE org_id = %s", (org_id,))
-    return {
-        "received": len(payload),
-        "added": (after["n"] if after else 0) - (before["n"] if before else 0),
-        "total": after["n"] if after else 0,
-    }
+    try:
+        return roster.sync_register(org_id, people)
+    except roster.RosterError as exc:
+        raise RecordError(str(exc)) from exc

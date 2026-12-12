@@ -1052,8 +1052,13 @@ window.ROSTER_CONFIG = {
         { id: "vehicle-driver-roster",
           label: "Vehicle driver roster (Vehicle_Driver_Roster.xlsx)",
           from: "2026-09-27", to: "2026-12-31",
+          /* Column order of the signed sheet, EXCEPT that 3111 and 0841 are
+             the other way round: those two vehicles interchanged their
+             rosters, so each now works the column the sheet gave the other.
+             Swapping the two ids here is the whole amendment - the day lines
+             below are still exactly as issued. */
           people: [
-          "VH-1254", "VH-3111", "VH-3029", "VH-0841", "VH-4027", "VH-7181", "VH-5236", "VH-6234"
+          "VH-1254", "VH-0841", "VH-3029", "VH-3111", "VH-4027", "VH-7181", "VH-5236", "VH-6234"
           ],
           days: {
           "2026-09-27": "A A B B C C G.S G.S",

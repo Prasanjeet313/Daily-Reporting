@@ -250,3 +250,184 @@ CREATE TABLE IF NOT EXISTS access_changes (
 
 CREATE INDEX IF NOT EXISTS idx_access_changes_org
     ON access_changes(org_id, created_at DESC);
+-- ╔══════════════════════════════════════════════════════════════════════════╗
+-- ║  PEOPLE AND THE DUTY ROSTER                                              ║
+-- ║                                                                          ║
+-- ║  The roster used to live only in frontend/roster-config.js, which made    ║
+-- ║  every roster change a code change. What follows is the roster of record. ║
+-- ║                                                                          ║
+-- ║  The one thing worth understanding: the roster is not a grid of PEOPLE.   ║
+-- ║  Three crews share these pages and each is identified differently —       ║
+-- ║                                                                          ║
+-- ║      DVC staff    by Employee ID            1000094                      ║
+-- ║      home guards  by the guard themselves   HG-07                        ║
+-- ║      drivers      by the VEHICLE            VH-3111  (two drivers share  ║
+-- ║                                              one vehicle and one shift)   ║
+-- ║                                                                          ║
+-- ║  A shift is given to a seat on the sheet, not to a human: when a relief   ║
+-- ║  driver takes over vehicle 3111 the vehicle's roster does not change. So  ║
+-- ║  the roster hangs off `duty_units` (the things that get a shift) and the  ║
+-- ║  humans hang off `persons` (the manpower register: name, designation,     ║
+-- ║  employee id, phone). One table each, joined by unit_code.                ║
+-- ║                                                                          ║
+-- ║  Browse `manpower_register` and `roster_sheet` (views, at the bottom) —   ║
+-- ║  they are the two things a person actually wants to read.                 ║
+-- ╚══════════════════════════════════════════════════════════════════════════╝
+
+-- ── duty_units: one row per thing that can be given a shift ─────────────────
+CREATE TABLE IF NOT EXISTS duty_units (
+    id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id         UUID        NOT NULL REFERENCES organisations(id) ON DELETE CASCADE,
+    -- the natural key off the signed roster sheet: 1000094 / HG-07 / VH-3111
+    unit_code      TEXT        NOT NULL,
+    crew           TEXT        NOT NULL DEFAULT 'dvc',
+    kind           TEXT        NOT NULL DEFAULT 'employee',
+    -- what prints in the Name column (a person's name, or both drivers' names)
+    label          TEXT        NOT NULL DEFAULT '',
+    designation    TEXT        NOT NULL DEFAULT '',
+    -- vehicles only; '3111' as it is painted on the door
+    vehicle_no     TEXT        NOT NULL DEFAULT '',
+    section        TEXT        NOT NULL DEFAULT '',
+    -- a few units are deployed somewhere else on a particular shift:
+    -- {"A":"MINE","B":"MINE","C":"MINE"} overriding section for those shifts
+    shift_sections JSONB       NOT NULL DEFAULT '{}'::jsonb,
+    sort_order     INTEGER     NOT NULL DEFAULT 0,
+    is_active      BOOLEAN     NOT NULL DEFAULT TRUE,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (org_id, unit_code)
+);
+
+ALTER TABLE duty_units DROP CONSTRAINT IF EXISTS duty_units_kind_check;
+ALTER TABLE duty_units
+    ADD CONSTRAINT duty_units_kind_check
+    CHECK (kind IN ('employee', 'guard', 'vehicle'));
+
+CREATE INDEX IF NOT EXISTS idx_duty_units_crew
+    ON duty_units(org_id, crew, sort_order);
+
+-- ── duty_unit_aliases: the other names a unit answers to on a sheet ─────────
+-- An uploaded roster writes the vehicle as 3111, or "VEHICLE NO. 3111", or
+-- names the home guard outright. Rather than guess at upload time, every
+-- spelling is recorded once here and the upload looks it up.
+CREATE TABLE IF NOT EXISTS duty_unit_aliases (
+    org_id    UUID NOT NULL REFERENCES organisations(id) ON DELETE CASCADE,
+    alias     TEXT NOT NULL,            -- already upper-cased and squeezed
+    unit_code TEXT NOT NULL,
+    PRIMARY KEY (org_id, alias),
+    FOREIGN KEY (org_id, unit_code) REFERENCES duty_units(org_id, unit_code)
+        ON UPDATE CASCADE ON DELETE CASCADE
+);
+
+-- ── persons: the manpower register — one row per human being ────────────────
+-- Already created above; these are the columns that make it a register you
+-- could ring somebody from rather than just a list of ids.
+ALTER TABLE persons ADD COLUMN IF NOT EXISTS phone      TEXT     NOT NULL DEFAULT '';
+ALTER TABLE persons ADD COLUMN IF NOT EXISTS phone_alt  TEXT     NOT NULL DEFAULT '';
+-- which duty unit this person mans; equals emp_code for DVC staff and guards
+ALTER TABLE persons ADD COLUMN IF NOT EXISTS unit_code  TEXT     NOT NULL DEFAULT '';
+-- 1 = the regular hand, 2 = the relief driver sharing the same vehicle
+ALTER TABLE persons ADD COLUMN IF NOT EXISTS seat       SMALLINT NOT NULL DEFAULT 1;
+ALTER TABLE persons ADD COLUMN IF NOT EXISTS sort_order INTEGER  NOT NULL DEFAULT 0;
+
+CREATE INDEX IF NOT EXISTS idx_persons_unit ON persons(org_id, unit_code, seat);
+CREATE INDEX IF NOT EXISTS idx_persons_phone ON persons(org_id, phone);
+
+-- ── roster_uploads: one row per upload, so a wrong one can be traced ────────
+CREATE TABLE IF NOT EXISTS roster_uploads (
+    id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id               UUID        NOT NULL REFERENCES organisations(id) ON DELETE CASCADE,
+    uploaded_by          UUID        REFERENCES users(id) ON DELETE SET NULL,
+    -- copied so the trail still reads correctly if the account is removed
+    uploaded_by_username TEXT        NOT NULL DEFAULT '',
+    filename             TEXT        NOT NULL DEFAULT '',
+    mode                 TEXT        NOT NULL DEFAULT 'merge',
+    date_from            DATE,
+    date_to              DATE,
+    cells                INTEGER     NOT NULL DEFAULT 0,
+    people               INTEGER     NOT NULL DEFAULT 0,
+    skipped              JSONB       NOT NULL DEFAULT '{}'::jsonb,
+    note                 TEXT        NOT NULL DEFAULT '',
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_roster_uploads_org
+    ON roster_uploads(org_id, created_at DESC);
+
+-- ── roster_days: one cell of the roster sheet — a unit, a date, a shift ─────
+CREATE TABLE IF NOT EXISTS roster_days (
+    id         BIGSERIAL PRIMARY KEY,
+    org_id     UUID        NOT NULL REFERENCES organisations(id) ON DELETE CASCADE,
+    duty_date  DATE        NOT NULL,
+    unit_code  TEXT        NOT NULL,
+    shift      TEXT        NOT NULL,          -- A | B | C | G.S | G.S+C | OFF
+    source     TEXT        NOT NULL DEFAULT 'upload',  -- upload | roster-file | manual
+    upload_id  UUID        REFERENCES roster_uploads(id) ON DELETE SET NULL,
+    updated_by UUID        REFERENCES users(id) ON DELETE SET NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (org_id, duty_date, unit_code)
+);
+
+-- The roster was first written keyed on emp_code, before it was clear that a
+-- vehicle is not an employee. Carry an existing deployment across.
+DO $migrate$
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+                WHERE table_name = 'roster_days' AND column_name = 'emp_code') THEN
+        ALTER TABLE roster_days RENAME COLUMN emp_code TO unit_code;
+    END IF;
+END
+$migrate$;
+
+ALTER TABLE roster_days DROP COLUMN IF EXISTS person_id;
+ALTER TABLE roster_days ADD COLUMN IF NOT EXISTS source TEXT NOT NULL DEFAULT 'upload';
+
+-- A roster cell for a unit nobody has registered is a typo, every time.
+ALTER TABLE roster_days DROP CONSTRAINT IF EXISTS roster_days_unit_fk;
+ALTER TABLE roster_days
+    ADD CONSTRAINT roster_days_unit_fk
+    FOREIGN KEY (org_id, unit_code) REFERENCES duty_units(org_id, unit_code)
+    ON UPDATE CASCADE ON DELETE CASCADE;
+
+CREATE INDEX IF NOT EXISTS idx_roster_days_date ON roster_days(org_id, duty_date);
+CREATE INDEX IF NOT EXISTS idx_roster_days_unit ON roster_days(org_id, unit_code, duty_date);
+
+-- ── two views, for reading the above without writing a join ─────────────────
+
+-- Who is on the books, with the number you would ring.
+DROP VIEW IF EXISTS manpower_register;
+CREATE VIEW manpower_register AS
+SELECT o.slug            AS org,
+       p.crew,
+       u.section,
+       p.emp_code,
+       p.name,
+       p.designation,
+       p.phone,
+       p.phone_alt,
+       u.unit_code,
+       u.kind            AS unit_kind,
+       u.vehicle_no,
+       p.seat,
+       p.is_active,
+       COALESCE(NULLIF(u.sort_order, 0), p.sort_order) AS sort_order
+  FROM persons p
+  JOIN organisations o ON o.id = p.org_id
+  LEFT JOIN duty_units u
+         ON u.org_id = p.org_id AND u.unit_code = p.unit_code;
+
+-- The roster sheet, one cell per row, with the names filled in.
+DROP VIEW IF EXISTS roster_sheet;
+CREATE VIEW roster_sheet AS
+SELECT o.slug      AS org,
+       d.duty_date,
+       u.crew,
+       u.unit_code,
+       u.label,
+       COALESCE(NULLIF(u.shift_sections ->> d.shift, ''), u.section) AS section,
+       d.shift,
+       d.source,
+       d.updated_at
+  FROM roster_days d
+  JOIN organisations o ON o.id = d.org_id
+  JOIN duty_units u ON u.org_id = d.org_id AND u.unit_code = d.unit_code;

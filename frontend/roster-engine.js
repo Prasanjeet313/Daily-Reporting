@@ -162,12 +162,112 @@
   var CREWS = [wrap("dvc", "DVC Manpower", "PLANNED MANPOWER DEPLOYMENT",
                     CFG.meta.sections, DVC)];
 
+  /* Every crew's resolved table, so an uploaded roster can be laid over all of
+     them without knowing which crew an employee id belongs to. */
+  var BUILTS = [DVC];
+
   (CFG.crews || []).forEach(function (c) {
     var built = build(c.people, c.sections, c.rosterBlocks,
                       c.standingDuty, c.overrides, null, null);
+    BUILTS.push(built);
     CREWS.push(wrap(c.id, c.label, c.reportTitle || ("PLANNED " + c.label.toUpperCase() + " DEPLOYMENT"),
                     c.sections, built, c.subLabel, c.restColumn));
   });
+
+  /* ---------------------------------------------------------------
+     The uploaded roster, laid over the top.
+
+     The database is the roster of record (see backend/app/roster.py); this
+     file is the fallback for dates nothing has been uploaded for, so a phone
+     with no signal at the pit still draws a sheet. One uploaded cell beats the
+     config for that one person on that one date and changes nothing else,
+     which is also how a single-shift swap has always worked here.
+
+     app/roster-data.js fetches and calls this. It is a plain function so the
+     engine itself stays offline and testable.
+     --------------------------------------------------------------- */
+  function applyUploaded(table) {
+    var cells = 0, dates = {};
+
+    Object.keys(table || {}).forEach(function (date) {
+      var row = table[date] || {};
+      BUILTS.forEach(function (b) {
+        var ids = Object.keys(row).filter(function (id) {
+          return b.index[id] !== undefined;
+        });
+        if (!ids.length) return;        // nobody from this crew is in that row
+
+        // the upload may run past the end of the config's own date range
+        if (!b.table[date]) {
+          b.table[date] = b.staff.map(function () { return ""; });
+        }
+        ids.forEach(function (id) {
+          b.table[date][b.index[id]] = row[id];
+          cells++;
+        });
+        dates[date] = true;
+        if (!b.first || date < b.first) b.first = date;
+        if (!b.last || date > b.last) b.last = date;
+      });
+    });
+
+    return { cells: cells, dates: Object.keys(dates).length };
+  }
+
+  /* ---------------------------------------------------------------
+     The other direction: this file, handed to the database.
+
+     register() is the two registers the backend keeps - one entry per thing
+     that can be given a shift, with the one or two people who man it. A
+     vehicle's cell holds both drivers' names and both their numbers, so it is
+     sent as it stands and split into people on arrival.
+
+     cells() is the resolved roster itself, one entry per filled cell, blocks
+     and standing duty and overrides already applied. Sending the resolved
+     table rather than the blocks means the database holds what the sheets
+     actually show, and a correction can be made to a single day.
+     --------------------------------------------------------------- */
+  function register() {
+    var out = [];
+    CREWS.forEach(function (crew) {
+      crew.employees().forEach(function (e, i) {
+        out.push({
+          unit_code:      e.id,
+          crew:           crew.id,
+          label:          e.name || "",
+          designation:    e.desig || "",
+          section:        e.section || e.loc || "",
+          shift_sections: e.sectionByShift || {},
+          sort_order:     e.so || (i + 1),
+          phones:         e.phones || (e.phone ? [e.phone] : [])
+        });
+      });
+    });
+    return out;
+  }
+
+  function cells(from, to) {
+    var out = [];
+    CREWS.forEach(function (crew) {
+      var staff = crew.employees();
+      var table = crew.shiftsByDate();
+      Object.keys(table).sort().forEach(function (date) {
+        if (from && date < from) return;
+        if (to && date > to) return;
+        table[date].forEach(function (shift, i) {
+          if (!shift || shift === "-" || !staff[i]) return;
+          out.push({ date: date, unit_code: staff[i].id, shift: shift });
+        });
+      });
+    });
+    return out;
+  }
+
+  function widest(a, b, pick) {
+    if (!a) return b || "";
+    if (!b) return a;
+    return pick(a, b);
+  }
 
   /* ---------------- public surface ---------------- */
   global.RosterEngine = {
@@ -175,9 +275,19 @@
     shiftsByDate: function () { return DVC.table; },
     sections: function () { return CFG.meta.sections.slice(); },
     hiddenSections: function () { return (CFG.meta.hiddenInAttendance || []).slice(); },
-    dateMin: function () { return CFG.meta.dateMin; },
-    dateMax: function () { return CFG.meta.dateMax; },
+    /* Widened by an upload: a roster for next month has to be pickable before
+       anyone has edited this file. */
+    dateMin: function () {
+      return widest(CFG.meta.dateMin, DVC.first, function (a, b) { return a < b ? a : b; });
+    },
+    dateMax: function () {
+      return widest(CFG.meta.dateMax, DVC.last, function (a, b) { return a > b ? a : b; });
+    },
     version: function () { return CFG.meta.version; },
+
+    applyUploaded: applyUploaded,
+    register: register,
+    cells: cells,
 
     crews: function () { return CREWS.slice(); },
     crew: function (id) {

@@ -158,7 +158,7 @@
 <script src="app/theme.js"></script>
 <script src="app/session.js" data-feature="manpower_intimation"></script>
 <script src="app/share.js"></script>
-<script src="app/records.js"></script>
+<script src="app/roster-data.js"></script>
 </head>
 <body class="t-app t-app--bar">
 
@@ -193,15 +193,16 @@
     <div class="t-stat"><b id="ms-off">0</b><span>Off / rest</span></div>
   </div>
 
-  <div id="records-bar" class="no-print" style="margin-top:var(--t-sp-4)"></div>
+  <p class="t-note no-print" id="rosterSource" style="margin-top:var(--t-sp-4)"></p>
 
   <section class="t-card">
     <div class="t-card__head">
       <div>
         <h2 class="t-card__title">Sheet preview</h2>
         <p class="t-card__hint">Exactly what is downloaded and sent. Any name, designation
-          or total can be tapped and corrected here first &mdash; the roster itself is
-          not changed.</p>
+          or total can be tapped and corrected before you send it &mdash; a correction
+          applies to this copy only. The roster itself is changed by uploading a new
+          one in the admin console.</p>
       </div>
     </div>
     <div class="t-sheet">
@@ -336,7 +337,6 @@ function selectCrew(id){
   buildCrewTiles();
   buildReport(document.getElementById('datePick').value);
   fitReport();
-  if (window.Records) Records.reload();      // each crew has its own record
 }
 const SHIFT_COLS = ['A','B','C','G.S','OFF'];
 
@@ -488,22 +488,51 @@ function buildReport(dateIso){
 }
 
 document.getElementById('datePick').addEventListener('change', function(){
-  buildReport(this.value);
-  fitReport();
+  const date = this.value;
+  RosterData.ready(date).then(() => {
+    buildReport(date);
+    showRosterSource();
+    fitReport();
+  });
 });
 setDateToToday();
 buildCrewTiles();
-buildReport(document.getElementById('datePick').value);
 
-Records.attach({
-  kind: 'manpower',
-  key: () => ({ report_date: document.getElementById('datePick').value, crew: CREW.id }),
-  collect: collectManpower,
-  apply: applyManpower,
-  reset: () => { buildReport(document.getElementById('datePick').value); fitReport(); },
-  watch: ['#datePick'],
-  mount: '#records-bar'
+/* The sheet is a view of the duty roster, so it is drawn only once the
+   uploaded roster is in. RosterData gives up after a few seconds and lets the
+   page draw from roster-config.js rather than leave an overman staring at an
+   empty screen underground. */
+function drawDay(){
+  const date = document.getElementById('datePick').value;
+  return RosterData.ready(date).then(() => {
+    applyDateLimits();
+    buildReport(document.getElementById('datePick').value);
+    showRosterSource();
+    fitReport();
+  });
+}
+drawDay();
+
+/* A roster that arrived too late for the first draw. Redrawing is safe here:
+   the sheet holds no saved record, only what the roster says plus anything
+   typed into it — and nothing has been typed if the page is this new. */
+document.addEventListener('roster:updated', function(){
+  if (document.getElementById('report').dataset.edited === '1') return;
+  applyDateLimits();
+  buildReport(document.getElementById('datePick').value);
+  showRosterSource();
+  fitReport();
 });
+
+document.getElementById('report').addEventListener('input', function(){
+  this.dataset.edited = '1';
+});
+
+function showRosterSource(){
+  const out = document.getElementById('rosterSource');
+  if (out) out.textContent = RosterData.describe() + '.';
+}
+
 window.addEventListener('load', fitReport);
 fitReport();
 
@@ -556,115 +585,19 @@ window.addEventListener('resize', fitReport);
 
 function setDateToToday(){
   const input = document.getElementById('datePick');
-  input.min = RosterEngine.dateMin();
-  input.max = RosterEngine.dateMax();
+  applyDateLimits();
   const d = new Date();
   const iso = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   input.value = iso < input.min ? input.min : (iso > input.max ? input.max : iso);
 }
 
-/* ─────────────────────── the saved record ───────────────────────────────────
-   One record per date and crew. The grid cells are editable, so the snapshot
-   keeps their markup (cleaned) and the flat rows carry the names for the
-   dashboards. */
-
-const QUICK_IDS = ['qvA','qvB','qvC','qvG','qvOFF','qvTOTAL',
-                   'totA','totB','totC','totG','totOFF'];
-
-function visibleCols(){
-  return CREW.restColumn ? SHIFT_COLS : SHIFT_COLS.filter(s => s !== 'OFF');
-}
-
-/* "1. A Kumar<br><span class=desig>Overman</span>" -> "A Kumar" */
-function namesIn(html){
-  const box = document.createElement('div');
-  box.innerHTML = Records.clean(html);
-  return Array.from(box.querySelectorAll('.line')).map(line => {
-    const copy = line.cloneNode(true);
-    copy.querySelectorAll('.desig').forEach(s => s.remove());
-    return copy.textContent.replace(/\s+/g, ' ').replace(/^\s*\d+\.\s*/, '').trim();
-  }).filter(Boolean);
-}
-
-function collectManpower(){
-  const cols = visibleCols();
-  const rows = [];
-  document.querySelectorAll('#gridBody tr').forEach(tr => {
-    const cells = tr.querySelectorAll('td');
-    if (cells.length < 2) return;                  // the "no roster" notice row
-    const cellHtml = {};
-    cols.forEach((sc, i) => {
-      if (cells[i + 1]) cellHtml[sc] = Records.clean(cells[i + 1].innerHTML);
-    });
-    rows.push({ location: cells[0].textContent.trim(), cells: cellHtml });
-  });
-
-  const quick = {};
-  QUICK_IDS.forEach(id => {
-    const el = document.getElementById(id);
-    quick[id] = el ? el.textContent.trim() : '';
-  });
-
-  const title = document.querySelector('#report .title-bar');
-  const note = document.getElementById('dutyNote');
-  const flat = [];
-  rows.forEach(r => cols.forEach(sc => {
-    namesIn(r.cells[sc] || '').forEach(name =>
-      flat.push({ location: r.location, shift: sc, name: name }));
-  }));
-
-  return {
-    data: {
-      crew: CREW.id,
-      date: document.getElementById('datePick').value,
-      title: title ? Records.clean(title.innerHTML) : '',
-      subtitle: Records.clean(document.getElementById('subtitleLine').innerHTML),
-      note: note ? note.textContent : '',
-      columns: cols,
-      rows: rows,
-      quick: quick
-    },
-    summary: {
-      total: parseInt(quick.qvTOTAL, 10) || 0,
-      A: parseInt(quick.qvA, 10) || 0,
-      B: parseInt(quick.qvB, 10) || 0,
-      C: parseInt(quick.qvC, 10) || 0,
-      'G.S': parseInt(quick.qvG, 10) || 0,
-      OFF: parseInt(quick.qvOFF, 10) || 0,
-      deployed: flat.length
-    },
-    entries: { manpower: flat }
-  };
-}
-
-function applyManpower(data){
-  const rows = (data && data.rows) || [];
-  if (!rows.length) return;                        // nothing stored for this date
-  const cols = (data.columns && data.columns.length) ? data.columns : visibleCols();
-
-  document.getElementById('gridBody').innerHTML = rows.map(r =>
-    '<tr><td class="loc">' + Records.clean(r.location || '') + '</td>' +
-    cols.map(sc =>
-      '<td class="cell" contenteditable="true">' + Records.clean((r.cells || {})[sc] || '') +
-      '</td>').join('') + '</tr>').join('');
-
-  if (data.quick) {
-    QUICK_IDS.forEach(id => {
-      const el = document.getElementById(id);
-      if (el && data.quick[id] !== undefined) el.textContent = data.quick[id];
-    });
-  }
-  if (data.subtitle) {
-    document.getElementById('subtitleLine').innerHTML = Records.clean(data.subtitle);
-  }
-  const title = document.querySelector('#report .title-bar');
-  if (title && data.title) title.innerHTML = Records.clean(data.title);
-  const note = document.getElementById('dutyNote');
-  if (note) {
-    note.textContent = data.note || '';
-    note.style.display = data.note ? 'block' : 'none';
-  }
-  fitReport();
+/* Re-read after an upload: a roster for next month has to be pickable the
+   moment it lands, without anyone editing roster-config.js. A declaration and
+   not a property, because the boot block below calls it before this line. */
+function applyDateLimits(){
+  const input = document.getElementById('datePick');
+  input.min = RosterEngine.dateMin();
+  input.max = RosterEngine.dateMax();
 }
 
 function reportCaption(){
@@ -674,7 +607,6 @@ function reportCaption(){
 }
 
 function downloadJPG(){
-  Records.commit();
   ReportShare.save({
     filename: 'Manpower_Intimation_'+todayTag()+'.jpg',
     button: document.getElementById('dlJpgBtn'),
@@ -683,7 +615,6 @@ function downloadJPG(){
 }
 
 function shareJPG(){
-  Records.commit();
   ReportShare.share({
     filename: 'Manpower_Intimation_'+todayTag()+'.jpg',
     caption: reportCaption(),
